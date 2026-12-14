@@ -53,7 +53,7 @@ button.bet{display:flex;gap:12px;align-items:center}.info{flex:1;min-width:0}
 button{transition:transform .5s cubic-bezier(.32,.72,0,1),opacity .3s,color .3s,border-color .3s;touch-action:manipulation}
 button:active{transform:scale(.95);opacity:.75;transition-duration:.08s}
 button.bet:active{transform:scale(.975)}
-nav{position:relative;isolation:isolate}
+nav{position:relative;inset:auto;isolation:isolate}
 nav::before{content:"";position:absolute;z-index:-1;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/3);border-radius:21px;background:var(--line);transform:translateX(calc(var(--i,0)*100%));transition:transform .5s cubic-bezier(.32,.72,0,1)}
 nav .on{background:none}
 dialog[open]{animation:sheet-in .5s cubic-bezier(.32,.72,0,1)}
