@@ -3,13 +3,13 @@ const KEY='miBanca',$=s=>document.querySelector(s),STATUS={pending:'Pendiente',w
 const blank=()=>({version:1,initial:0,moves:[],bets:[],theme:'dark'});
 const F='fill="currentColor" stroke="none"',BALL='<circle cx="12" cy="12" r="9"/>';
 const ICON={
-'Fútbol':['#2fae66',BALL+`<path ${F} d="m12 8 3.800 2.800-1.450 4.400h-4.700L8.200 10.800z"/><path d="M12 8V3M15.800 10.800l4.700-1.600M14.350 15.200l2.900 4M9.650 15.200l-2.900 4M8.200 10.800 3.500 9.200"/>`],
-'Baloncesto':['#f4791f',BALL+'<path d="M12 3v18M3 12h18M5.600 5.600c3.800 3.200 3.800 9.600 0 12.800M18.400 5.600c-3.800 3.200-3.800 9.600 0 12.800"/>'],
-'Béisbol':['#d8414b',BALL+'<path d="M6 5.300c3.600 3.700 3.600 9.700 0 13.400M18 5.300c-3.600 3.700-3.600 9.700 0 13.400M7.400 9.200l2-.7M7.400 14.800l2 .7M16.600 9.200l-2-.7M16.600 14.800l-2 .7"/>'],
-'Fútbol americano':['#9a5b35','<path d="M4 20C2.500 11 11 2.500 20 4c1.500 9-7 17.500-16 16zM9 15l6-6M9.500 11.500l3 3M11.500 9.500l3 3"/>'],
-'Hockey':['#2e86d9',`<path d="m6 3 7.500 13.500c.5.9 1.3 1.500 2.500 1.500h4v-3h-3.500L9.500 3z"/><ellipse ${F} cx="6" cy="19" rx="4" ry="2"/>`],
-'Tenis':['#8fae1b',BALL+'<path d="M5.500 5.800c5 2.700 5 9.700 0 12.400M18.500 5.800c-5 2.700-5 9.700 0 12.400"/>'],
-'MMA/Boxeo':['#b4233c','<path d="M7 15C4.500 12 4 5.500 9 4h5c4 0 6 2.500 5.500 6L18 15zM7 15h11v5H7zM8 9c0 3 3 3.500 6 2.500"/>'],
+'Fútbol':['#1f9d55',BALL+`<path ${F} d="m12 8 3.800 2.800-1.450 4.400h-4.700L8.200 10.800z"/><path d="M12 8V3M15.800 10.800l4.700-1.600M14.350 15.200l2.900 4M9.650 15.200l-2.900 4M8.200 10.800 3.500 9.200"/>`],
+'Baloncesto':['#ee6c1a',BALL+'<path d="M12 3v18M3 12h18M5.600 5.600c3.800 3.200 3.800 9.600 0 12.800M18.400 5.600c-3.800 3.200-3.800 9.600 0 12.800"/>'],
+'Béisbol':['#c8102e',BALL+'<path d="M6 5.300c3.600 3.700 3.600 9.700 0 13.400M18 5.300c-3.600 3.700-3.600 9.700 0 13.400M7.400 9.200l2-.7M7.400 14.800l2 .7M16.600 9.200l-2-.7M16.600 14.800l-2 .7"/>'],
+'Fútbol americano':['#8b4a24','<path d="M4 20C2.500 11 11 2.500 20 4c1.500 9-7 17.500-16 16zM9 15l6-6M9.500 11.500l3 3M11.500 9.500l3 3"/>'],
+'Hockey':['#1c8ed6',`<path d="m6 3 7.500 13.500c.5.9 1.3 1.500 2.500 1.500h4v-3h-3.500L9.500 3z"/><ellipse ${F} cx="6" cy="19" rx="4" ry="2"/>`],
+'Tenis':['#9bb800',BALL+'<path d="M5.500 5.800c5 2.700 5 9.700 0 12.400M18.500 5.800c-5 2.700-5 9.700 0 12.400"/>'],
+'MMA/Boxeo':['#d11f2f','<path d="M7 15C4.500 12 4 5.500 9 4h5c4 0 6 2.500 5.500 6L18 15zM7 15h11v5H7zM8 9c0 3 3 3.500 6 2.500"/>'],
 'Varios':['#7a62d3',`<path ${F} d="m12 3 2.300 6.700L21 12l-6.700 2.300L12 21l-2.300-6.700L3 12l6.700-2.300z"/>`]};
 const ico=(n,cls='')=>{const[c,p]=ICON[n]||ICON.Varios;return`<i class="${cls}" style="--c:${c}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${p}</svg></i>`};
 let D=blank(),locked=false,tab='home',filter='all';
@@ -38,7 +38,7 @@ function valid(d){
   return d&&d.version===1&&int(d.initial)&&d.initial>=0&&['dark','light'].includes(d.theme)&&Array.isArray(d.moves)&&Array.isArray(d.bets)
   &&d.moves.every(m=>m&&int(m.amount)&&isDate(m.date))
   &&d.bets.every(b=>b&&str(b.id)&&/^\w+$/.test(b.id)&&!ids.has(b.id)&&ids.add(b.id)&&b.type in TYPES&&b.status in STATUS&&int(b.stake)&&b.stake>0&&isDate(b.date)&&int(b.created)
-    &&['sport','event','player','book'].every(k=>str(b[k]))&&Array.isArray(b.legs)&&b.legs.length>=(b.type==='parlay'?2:1)&&b.legs.every(l=>l&&str(l.pick)&&str(l.event)&&(l.sport===undefined||str(l.sport))&&int(l.odds)&&Math.abs(l.odds)>=100));
+    &&['sport','event','player','book'].every(k=>str(b[k]))&&Array.isArray(b.legs)&&b.legs.length>=(b.type==='parlay'?2:1)&&b.legs.every(l=>l&&str(l.pick)&&str(l.event)&&(l.player===undefined||str(l.player))&&(l.sport===undefined||str(l.sport))&&int(l.odds)&&Math.abs(l.odds)>=100));
 }
 function commit(change){
   if(locked)return alert('Los datos guardados no se pueden leer. Importa una copia o restablece desde Ajustes.'),false;
@@ -58,15 +58,19 @@ const title=b=>b.type==='parlay'?`Parlay de ${b.legs.length}`:b.type==='prop'?b.
 const cell=(k,v)=>`<div class="card"><small>${k}</small><b>${v}</b></div>`;
 function icons(b){let a=[...new Set(b.type==='parlay'?b.legs.map(l=>l.sport||b.sport):[b.sport])];const names=a.join(', ');if(b.type==='parlay'&&a.length<2)a=[a[0],a[0]];
   return`<span class="icons" role="img" aria-label="${esc(names)}">${a.slice(0,3).map(x=>ico(x)).join('')}${a.length>3?`<small>+${a.length-3}</small>`:''}</span>`}
-const card=b=>`<button class="bet" data-id="${b.id}">${icons(b)}<div class="info"><div class="row"><strong>${esc(title(b))}</strong><span class="${tone(net(b))}">${STATUS[b.status]}</span></div><div>${b.legs.map(l=>esc(l.pick)).join(' / ')}</div><div class="row dim"><span>${american(odds(b))}, apostado ${money(b.stake)}</span><span class="${tone(net(b))}">${b.status==='pending'?'Posible '+signed(payout(b)-b.stake):signed(net(b))}</span></div></div></button>`;
+const col=n=>(ICON[n]||ICON.Varios)[0];
+const tint=b=>{const a=[...new Set(b.type==='parlay'?b.legs.map(l=>l.sport||b.sport):[b.sport])];return`--a:${col(a[0])};--b:${a[1]?col(a[1]):'transparent'}`};
+const sel=l=>[l.player,l.pick].filter(Boolean).join(': ');
+const card=b=>`<button class="bet ${b.status}" style="${tint(b)}" data-id="${b.id}">${icons(b)}<div class="info"><strong>${esc(title(b))}</strong><div class="bp">${esc(b.legs.map(sel).join(' · '))}</div><small>${american(odds(b))} · ${money(b.stake)}</small></div><div class="res"><small>${STATUS[b.status]}</small><b class="${tone(net(b))}">${b.status==='pending'?money(payout(b)-b.stake):signed(net(b))}</b></div></button>`;
 const list=a=>a.length?a.map(card).join(''):'<p class="card dim">No hay apuestas aquí. Toca «Nueva apuesta» para registrar una.</p>';
 const recent=()=>chrono().reverse();
-function chart(){let t=0;const p=[0,...chrono().filter(b=>b.status==='won'||b.status==='lost').map(b=>t+=net(b))];if(p.length<2)return'';const lo=Math.min(...p),r=Math.max(...p)-lo||1,y=v=>110-(v-lo)/r*100;
-  return`<div class="card chart"><small>Resultado neto acumulado</small><svg viewBox="0 0 300 120" preserveAspectRatio="none" role="img" aria-label="Evolución del resultado neto"><line x1="0" x2="300" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/><polyline fill="none" stroke="var(--accent)" stroke-width="3" vector-effect="non-scaling-stroke" points="${p.map((v,i)=>i/(p.length-1)*300+','+y(v))}"/></svg></div>`}
-function groups(key,name){const g={};D.bets.forEach(b=>(g[key(b)]??=[]).push(b));return`<h2>${name}</h2>`+(Object.entries(g).map(([k,a])=>{const s=stats(a);return`<div class="card row"><div>${ICON[k]?ico(k,'mini'):''}${esc(k)}<br><small>${s.total} apuestas, ${s.w} ganadas, ${s.l} perdidas, ROI ${pct(s.roi)}</small></div><b class="${tone(s.n)}">${signed(s.n)}</b></div>`}).join('')||'<p class="dim">Sin datos todavía.</p>')}
+function chart(){let t=0;const p=[0,...chrono().filter(b=>b.status==='won'||b.status==='lost').map(b=>t+=net(b))];if(p.length<2)return'';const lo=Math.min(...p),hi=Math.max(...p),y=v=>110-(v-lo)/(hi-lo||1)*100,x=i=>i/(p.length-1)*300;
+  const d=p.map((v,i)=>i?`C${x(i-.5)},${y(p[i-1])} ${x(i-.5)},${y(v)} ${x(i)},${y(v)}`:`M0,${y(v)}`).join(''),c=t<0?'var(--loss)':'var(--win)';
+  return`<div class="card chart"><div class="row"><small>Resultado neto acumulado</small><b class="${tone(t)}">${signed(t)}</b></div><svg viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".3"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs><path d="${d}V120H0Z" fill="url(#g)"/><path d="${d}" fill="none" stroke="${c}" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg></div>`}
+function groups(key,name){const g={};D.bets.forEach(b=>(g[key(b)]??=[]).push(b));return`<h2>${name}</h2>`+(Object.entries(g).map(([k,a])=>{const s=stats(a);return`<div class="card row group"><div class="info"><strong>${ICON[k]?ico(k,'mini'):''}${esc(k)}</strong><small>${s.total} apuestas · ${s.w}-${s.l} · ROI ${pct(s.roi)}</small></div><b class="${tone(s.n)}">${signed(s.n)}</b></div>`}).join('')||'<p class="dim">Sin datos todavía.</p>')}
 function render(){
   document.documentElement.dataset.theme=D.theme;
-  $('meta[name=theme-color]').content=D.theme==='dark'?'#0c0d10':'#f2f2f5';
+  $('meta[name=theme-color]').content=D.theme==='dark'?'#000000':'#f2f2f7';
   const s=stats(D.bets),k=streaks();
   $('#title').textContent={home:'Mi Banca',bets:'Apuestas',stats:'Estadísticas'}[tab];
   const metrics=cell('ROI',pct(s.roi))+cell('Aciertos',pct(s.hit))+cell('Apuestas',s.total)+cell('Ganadas',s.w)+cell('Perdidas',s.l)+cell('Pendientes',s.p);
@@ -83,17 +87,17 @@ function sheet(name,html){const d=$('#sheet');d.innerHTML=`<div class="row top">
 const cents=v=>Math.round(Number(String(v).trim().replace(',','.'))*100);
 const field=(name,label,value='',extra='')=>`<label>${label}<input name="${name}" value="${esc(value)}" ${extra}></label>`;
 const options=(sel)=>[...new Set([...Object.keys(ICON),sel])].filter(Boolean).map(v=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(v)}</option>`).join('');
-const leg=(l={},par)=>`<div class="leg ${par?'par':''}">${par?`<select class="full lsp" aria-label="Deporte">${options(l.sport)}</select><input class="full ev" placeholder="Partido (opcional)" value="${esc(l.event||'')}">`:''}<input class="full pick" placeholder="Selección" aria-label="Selección" required value="${esc(l.pick||'')}"><button type="button" class="sg" aria-label="Cambiar signo de la cuota">${l.odds<0?'−':'+'}</button><input class="od" inputmode="numeric" pattern="[0-9]{3,6}" placeholder="Cuota, ej. 120" aria-label="Cuota americana" required value="${l.odds?Math.abs(l.odds):''}">${par?'<button type="button" data-del aria-label="Quitar selección">✕</button>':''}</div>`;
+const leg=(l={},par)=>`<div class="leg ${par?'par':''}">${par?`<select class="full lsp" aria-label="Deporte">${options(l.sport)}</select><input class="full lp" placeholder="Jugador (player prop, opcional)" value="${esc(l.player||'')}"><input class="full ev" placeholder="Partido (opcional)" value="${esc(l.event||'')}">`:''}<input class="full pick" placeholder="Selección" aria-label="Selección" required value="${esc(l.pick||'')}"><button type="button" class="sg" aria-label="Cambiar signo de la cuota">${l.odds<0?'−':'+'}</button><input class="od" inputmode="numeric" pattern="[0-9]{3,6}" placeholder="Cuota, ej. 120" aria-label="Cuota americana" required value="${l.odds?Math.abs(l.odds):''}">${par?'<button type="button" data-del aria-label="Quitar selección">✕</button>':''}</div>`;
 function form(b){
   const e=b||{type:'single',sport:'Fútbol',date:today(),legs:[{}],status:'pending'};
-  sheet(b?'Editar apuesta':'Nueva apuesta',`<form id="bet" data-edit="${b?b.id:''}"><label>Tipo<select name="type">${Object.entries(TYPES).map(([v,n])=>`<option value="${v}" ${v===e.type?'selected':''}>${n}</option>`).join('')}</select></label>
+  sheet(b?'Editar apuesta':'Nueva apuesta',`<form id="bet" data-edit="${b?b.id:''}"><div class="seg">${Object.entries(TYPES).map(([v,n])=>`<label><input type="radio" name="type" value="${v}" ${v===e.type?'checked':''}><span>${n}</span></label>`).join('')}</div>
   <label id="sp">Deporte<select name="sport">${options(e.sport)}</select></label>
   <div id="one">${field('event','Evento o partido',e.event)}</div><div id="who">${field('player','Jugador',e.player)}</div><label>Selecciones y cuota</label><div id="legs"></div><button type="button" id="more" class="wide">+ Añadir selección</button>
   ${field('stake','Importe apostado',e.stake?e.stake/100:'','inputmode="decimal" required')}<p class="card" id="calc"></p>
   <label>Resultado<select name="status">${Object.entries(STATUS).map(([v,n])=>`<option value="${v}" ${v===e.status?'selected':''}>${n}</option>`).join('')}</select></label>${field('book','Casa de apuestas (opcional)',e.book)}${field('date','Fecha',e.date,'type="date" required')}<p></p><button class="primary wide">Guardar apuesta</button></form>`);
   adapt(e.legs.map(l=>({sport:e.sport,...l})));
 }
-const readLegs=()=>[...document.querySelectorAll('.leg')].map(r=>({event:r.querySelector('.ev')?.value.trim()||'',pick:r.querySelector('.pick').value.trim(),odds:(r.querySelector('.sg').textContent==='+'?1:-1)*Number(r.querySelector('.od').value),...(r.querySelector('.lsp')&&{sport:r.querySelector('.lsp').value})}));
+const readLegs=()=>[...document.querySelectorAll('.leg')].map(r=>({event:r.querySelector('.ev')?.value.trim()||'',pick:r.querySelector('.pick').value.trim(),odds:(r.querySelector('.sg').textContent==='+'?1:-1)*Number(r.querySelector('.od').value),...(r.querySelector('.lp')?.value.trim()&&{player:r.querySelector('.lp').value.trim()}),...(r.querySelector('.lsp')&&{sport:r.querySelector('.lsp').value})}));
 function adapt(legs=readLegs()){
   const f=$('#bet'),t=f.type.value,par=t==='parlay';
   if(!par)legs=legs.slice(0,1);while(legs.length<(par?2:1))legs.push({sport:f.sport.value});
@@ -103,17 +107,17 @@ function adapt(legs=readLegs()){
 function calc(){const legs=readLegs(),stake=cents($('#bet').stake.value);const ok=stake>0&&legs.every(l=>Math.abs(l.odds)>=100),b={legs,stake};
   $('#calc').innerHTML=ok?`Cuota ${american(odds(b))}<br>Ganancia neta <b class="win">${money(payout(b)-stake)}</b><br>Pago total <b>${money(payout(b))}</b>`:'<span class="dim">Completa cuota (mínimo 100) e importe para ver el pago.</span>'}
 function detail(id){const b=D.bets.find(x=>x.id===id);
-  sheet(esc(title(b)),`<div class="card">${[['Tipo',TYPES[b.type]],['Deporte',b.sport],['Evento',b.type==='parlay'?'':b.event],['Cuota',american(odds(b))],['Apostado',money(b.stake)],['Pago total posible',money(payout(b))],['Ganancia neta posible',money(payout(b)-b.stake)],['Resultado neto',signed(net(b))],['Casa',b.book],['Fecha',b.date]].filter(r=>r[1]).map(r=>`<div class="row"><small>${r[0]}</small><span>${esc(r[1])}</span></div>`).join('')}</div>${b.legs.map(l=>`<div class="card">${esc(l.pick)} (${american(dec(l.odds))})<br><small>${l.sport?ico(l.sport,'mini'):''}${esc(l.event)}</small></div>`).join('')}<div class="chips">${Object.entries(STATUS).map(([v,n])=>`<button data-status="${v}" data-bet="${id}" class="${v===b.status?'on':''}">${n}</button>`).join('')}</div><button class="wide" data-editbet="${id}">Editar</button> <button class="wide loss" data-remove="${id}">Eliminar</button>`)}
+  sheet(esc(title(b)),`<div class="card">${[['Tipo',TYPES[b.type]],['Deporte',b.sport],['Evento',b.type==='parlay'?'':b.event],['Cuota',american(odds(b))],['Apostado',money(b.stake)],['Pago total posible',money(payout(b))],['Ganancia neta posible',money(payout(b)-b.stake)],['Resultado neto',signed(net(b))],['Casa',b.book],['Fecha',b.date]].filter(r=>r[1]).map(r=>`<div class="row"><small>${r[0]}</small><span>${esc(r[1])}</span></div>`).join('')}</div>${b.legs.map(l=>`<div class="card">${esc(sel(l))} (${american(dec(l.odds))})<br><small>${l.sport?ico(l.sport,'mini'):''}${esc(l.event)}</small></div>`).join('')}<div class="chips">${Object.entries(STATUS).map(([v,n])=>`<button data-status="${v}" data-bet="${id}" class="${v===b.status?'on':''}">${n}</button>`).join('')}</div><button class="wide" data-editbet="${id}">Editar</button> <button class="wide loss" data-remove="${id}">Eliminar</button>`)}
 function settings(){
   sheet('Ajustes',`<form id="initial">${field('v','Banca inicial',D.initial/100,'inputmode="decimal" required')}<button class="primary wide">Guardar banca inicial</button></form>
   <form id="move"><label>Movimiento<select name="k"><option value="1">Depósito</option><option value="-1">Retiro</option></select></label>${field('v','Importe','','inputmode="decimal" required')}<button class="wide">Registrar movimiento</button></form>
   ${D.moves.map((m,i)=>`<div class="row card"><span>${m.amount>0?'Depósito':'Retiro'} ${signed(m.amount)}<br><small>${m.date}</small></span><button data-move="${i}">Eliminar</button></div>`).reverse().join('')}
-  <h2>Datos</h2><button class="wide" data-act="theme">Cambiar a modo ${D.theme==='dark'?'claro':'oscuro'}</button><button class="wide" data-act="json">Exportar copia (JSON)</button><button class="wide" data-act="csv">Exportar historial (CSV)</button><button class="wide" data-act="import">Importar copia</button><button class="wide loss" data-act="reset">Restablecer datos</button><p class="dim">Tus datos viven solo en este dispositivo y navegador. Exporta copias con frecuencia.</p>`)}
+  <h2>Datos</h2><button class="wide" data-act="lang">Idioma: Español</button><button class="wide" data-act="theme">Cambiar a modo ${D.theme==='dark'?'claro':'oscuro'}</button><button class="wide" data-act="json">Exportar copia (JSON)</button><button class="wide" data-act="csv">Exportar historial (CSV)</button><button class="wide" data-act="import">Importar copia</button><button class="wide loss" data-act="reset">Restablecer datos</button><p class="dim">Tus datos viven solo en este dispositivo y navegador. Exporta copias con frecuencia.</p>`)}
 async function download(name,text,type){const f=new File([text],name,{type});
   if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')alert('No se pudo compartir el archivo.')}return}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
 function csv(){const q=v=>`"${String(v).replace(/^([=+\-@\t\r])(?!\d+(\.\d+)?$)/,"'$1").replace(/"/g,'""')}"`;
-  return'\ufeff'+[['Fecha','Tipo','Deporte','Evento','Jugador','Selección','Cuota','Importe','Estado','Neto','Casa'],...chrono().map(b=>[b.date,TYPES[b.type],b.sport,b.type==='parlay'?b.legs.map(l=>l.event).join(' / '):b.event,b.player,b.legs.map(l=>l.pick).join(' / '),american(odds(b)),(b.stake/100).toFixed(2),STATUS[b.status],(net(b)/100).toFixed(2),b.book])].map(r=>r.map(q).join(',')).join('\r\n')}
+  return'\ufeff'+[['Fecha','Tipo','Deporte','Evento','Jugador','Selección','Cuota','Importe','Estado','Neto','Casa'],...chrono().map(b=>[b.date,TYPES[b.type],b.sport,b.type==='parlay'?b.legs.map(l=>l.event).join(' / '):b.event,b.player,b.legs.map(sel).join(' / '),american(odds(b)),(b.stake/100).toFixed(2),STATUS[b.status],(net(b)/100).toFixed(2),b.book])].map(r=>r.map(q).join(',')).join('\r\n')}
 
 /* Eventos */
 document.addEventListener('click',e=>{
