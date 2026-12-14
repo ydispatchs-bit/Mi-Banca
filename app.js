@@ -1,6 +1,7 @@
 'use strict';
 const KEY='miBanca',$=s=>document.querySelector(s),STATUS={pending:'Pendiente',won:'Ganada',lost:'Perdida',void:'Nula'},TYPES={single:'Sencilla',parlay:'Parlay',prop:'Player Prop'};
 const blank=()=>({version:1,initial:0,moves:[],bets:[],theme:'dark'});
+const ICON={'Fútbol':'⚽','Baloncesto':'🏀','Béisbol':'⚾','Fútbol americano':'🏈','Hockey':'🏒','Tenis':'🎾','MMA/Boxeo':'🥊','Varios':'🎯'};
 let D=blank(),locked=false,tab='home',filter='all';
 
 /* Cálculos: el dinero se guarda en centavos y la banca nunca se guarda, se deriva. */
@@ -27,7 +28,7 @@ function valid(d){
   return d&&d.version===1&&int(d.initial)&&d.initial>=0&&['dark','light'].includes(d.theme)&&Array.isArray(d.moves)&&Array.isArray(d.bets)
   &&d.moves.every(m=>m&&int(m.amount)&&isDate(m.date))
   &&d.bets.every(b=>b&&str(b.id)&&/^\w+$/.test(b.id)&&!ids.has(b.id)&&ids.add(b.id)&&b.type in TYPES&&b.status in STATUS&&int(b.stake)&&b.stake>0&&isDate(b.date)&&int(b.created)
-    &&['sport','event','player','book'].every(k=>str(b[k]))&&Array.isArray(b.legs)&&b.legs.length>=(b.type==='parlay'?2:1)&&b.legs.every(l=>l&&str(l.pick)&&str(l.event)&&int(l.odds)&&Math.abs(l.odds)>=100));
+    &&['sport','event','player','book'].every(k=>str(b[k]))&&Array.isArray(b.legs)&&b.legs.length>=(b.type==='parlay'?2:1)&&b.legs.every(l=>l&&str(l.pick)&&str(l.event)&&(l.sport===undefined||str(l.sport))&&int(l.odds)&&Math.abs(l.odds)>=100));
 }
 function commit(change){
   if(locked)return alert('Los datos guardados no se pueden leer. Importa una copia o restablece desde Ajustes.'),false;
@@ -40,17 +41,19 @@ function replace(data){const was=locked;locked=false;if(!commit(d=>Object.assign
 /* Vista */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const money=c=>(c/100).toLocaleString('es-US',{style:'currency',currency:'USD'});
-const signed=c=>(c>0?'+':'')+money(c),tone=c=>c>0?'win':c<0?'loss':'dim';
+const signed=c=>(c>0?'+':'')+money(c),tone=c=>c>0?'win':c<0?'loss':'zero';
 const pct=n=>n.toFixed(1)+'%';
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const title=b=>b.type==='parlay'?`Parlay de ${b.legs.length}`:b.type==='prop'?b.player:b.event;
 const cell=(k,v)=>`<div class="card"><small>${k}</small><b>${v}</b></div>`;
-const card=b=>`<button class="bet" data-id="${b.id}"><div class="row"><strong>${esc(title(b))}</strong><span class="${tone(net(b))}">${STATUS[b.status]}</span></div><div>${b.legs.map(l=>esc(l.pick)).join(' / ')}</div><div class="row dim"><span>${american(odds(b))}, apostado ${money(b.stake)}</span><span class="${tone(net(b))}">${b.status==='pending'?'Posible '+signed(payout(b)-b.stake):signed(net(b))}</span></div></button>`;
+function icons(b){let a=[...new Set(b.type==='parlay'?b.legs.map(l=>l.sport||b.sport):[b.sport])];const names=a.join(', ');if(b.type==='parlay'&&a.length<2)a=[a[0],a[0]];
+  return`<span class="icons" role="img" aria-label="${esc(names)}">${a.slice(0,3).map(x=>`<i>${ICON[x]||'🎯'}</i>`).join('')}${a.length>3?`<small>+${a.length-3}</small>`:''}</span>`}
+const card=b=>`<button class="bet" data-id="${b.id}">${icons(b)}<div class="info"><div class="row"><strong>${esc(title(b))}</strong><span class="${tone(net(b))}">${STATUS[b.status]}</span></div><div>${b.legs.map(l=>esc(l.pick)).join(' / ')}</div><div class="row dim"><span>${american(odds(b))}, apostado ${money(b.stake)}</span><span class="${tone(net(b))}">${b.status==='pending'?'Posible '+signed(payout(b)-b.stake):signed(net(b))}</span></div></div></button>`;
 const list=a=>a.length?a.map(card).join(''):'<p class="card dim">No hay apuestas aquí. Toca «Nueva apuesta» para registrar una.</p>';
 const recent=()=>chrono().reverse();
 function chart(){let t=0;const p=[0,...chrono().filter(b=>b.status==='won'||b.status==='lost').map(b=>t+=net(b))];if(p.length<2)return'';const lo=Math.min(...p),r=Math.max(...p)-lo||1,y=v=>110-(v-lo)/r*100;
-  return`<div class="card"><small>Resultado neto acumulado</small><svg viewBox="0 0 300 120" preserveAspectRatio="none" role="img" aria-label="Evolución del resultado neto"><line x1="0" x2="300" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/><polyline fill="none" stroke="var(--accent)" stroke-width="3" vector-effect="non-scaling-stroke" points="${p.map((v,i)=>i/(p.length-1)*300+','+y(v))}"/></svg></div>`}
-function groups(key,name){const g={};D.bets.forEach(b=>(g[key(b)]??=[]).push(b));return`<h2>${name}</h2>`+(Object.entries(g).map(([k,a])=>{const s=stats(a);return`<div class="card row"><div>${esc(k)}<br><small>${s.total} apuestas, ${s.w} ganadas, ${s.l} perdidas, ROI ${pct(s.roi)}</small></div><b class="${tone(s.n)}">${signed(s.n)}</b></div>`}).join('')||'<p class="dim">Sin datos todavía.</p>')}
+  return`<div class="card chart"><small>Resultado neto acumulado</small><svg viewBox="0 0 300 120" preserveAspectRatio="none" role="img" aria-label="Evolución del resultado neto"><line x1="0" x2="300" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/><polyline fill="none" stroke="var(--accent)" stroke-width="3" vector-effect="non-scaling-stroke" points="${p.map((v,i)=>i/(p.length-1)*300+','+y(v))}"/></svg></div>`}
+function groups(key,name){const g={};D.bets.forEach(b=>(g[key(b)]??=[]).push(b));return`<h2>${name}</h2>`+(Object.entries(g).map(([k,a])=>{const s=stats(a);return`<div class="card row"><div>${ICON[k]?ICON[k]+' ':''}${esc(k)}<br><small>${s.total} apuestas, ${s.w} ganadas, ${s.l} perdidas, ROI ${pct(s.roi)}</small></div><b class="${tone(s.n)}">${signed(s.n)}</b></div>`}).join('')||'<p class="dim">Sin datos todavía.</p>')}
 function render(){
   document.documentElement.dataset.theme=D.theme;
   $('meta[name=theme-color]').content=D.theme==='dark'?'#0c0d10':'#f2f2f5';
@@ -58,7 +61,7 @@ function render(){
   $('#title').textContent={home:'Mi Banca',bets:'Apuestas',stats:'Estadísticas'}[tab];
   const metrics=cell('ROI',pct(s.roi))+cell('Aciertos',pct(s.hit))+cell('Apuestas',s.total)+cell('Ganadas',s.w)+cell('Perdidas',s.l)+cell('Pendientes',s.p);
   $('#view').innerHTML=(locked?'<p class="card loss">No se pudieron leer los datos. No se han sobrescrito.</p>':'')+(
-  tab==='home'?`<section class="card hero"><small>Banca actual</small><div class="big">${money(bank())}</div><div class="${tone(s.n)}">${s.n<0?'▼':s.n>0?'▲':''} ${signed(s.n)} de balance neto</div><small>Aportado ${money(invested())}. En juego ${money(sum(D.bets.filter(b=>b.status==='pending'),b=>b.stake))}</small></section><div class="grid">${metrics}</div><div class="row"><h2>Últimas apuestas</h2><button data-tab="bets">Ver todas</button></div>${list(recent().slice(0,4))}`:
+  tab==='home'?`<section class="card hero"><small>Banca actual</small><div class="big">${money(bank())}</div><div class="${tone(s.n)}">${s.n<0?'▼':s.n>0?'▲':''} ${signed(s.n)} de balance neto</div><small>Aportado ${money(invested())}. En juego ${money(sum(D.bets.filter(b=>b.status==='pending'),b=>b.stake))}</small>${D.initial||D.moves.length?'':'<p><button data-setup class="link">Configurar banca inicial</button></p>'}</section><div class="grid">${metrics}</div><div class="row"><h2>Últimas apuestas</h2><button class="link" data-tab="bets">Ver todas</button></div>${list(recent().slice(0,4))}`:
   tab==='bets'?`<div class="chips">${Object.entries({all:'Todas',pending:'Pendientes',won:'Ganadas',lost:'Perdidas',void:'Nulas'}).map(([f,n])=>`<button data-filter="${f}" class="${f===filter?'on':''}">${n}</button>`).join('')}</div>${list(recent().filter(b=>filter==='all'||b.status===filter))}`:
   `<section class="card hero"><small>Ganancias y pérdidas netas</small><div class="big ${tone(s.n)}">${signed(s.n)}</div></section><div class="grid">${metrics}${cell('Nulas',s.v)}${cell('Mejor racha',k.best)}${cell('Racha actual',k.now)}</div><br>${chart()}${groups(b=>b.sport,'Por deporte')}${groups(b=>TYPES[b.type],'Por tipo de apuesta')}`);
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
@@ -66,30 +69,31 @@ function render(){
 }
 
 /* Hojas */
-function sheet(name,html){const d=$('#sheet');d.innerHTML=`<div class="row"><h2>${name}</h2><button type="button" data-close>Cerrar</button></div>${html}`;if(!d.open)d.showModal();d.scrollTop=0}
+function sheet(name,html){const d=$('#sheet');d.innerHTML=`<div class="row top"><h2 tabindex="-1" autofocus>${name}</h2><button type="button" data-close>Cerrar</button></div>${html}`;if(!d.open)d.showModal();d.scrollTop=0}
 const cents=v=>Math.round(Number(String(v).trim().replace(',','.'))*100);
 const field=(name,label,value='',extra='')=>`<label>${label}<input name="${name}" value="${esc(value)}" ${extra}></label>`;
-const leg=(l={},par)=>`<div class="leg">${par?`<input class="sel ev" placeholder="Partido (opcional)" value="${esc(l.event||'')}">`:''}<input class="pick" placeholder="Selección" aria-label="Selección" required value="${esc(l.pick||'')}" ${par?'':'style="grid-column:1/-1"'}><select class="sg" aria-label="Signo de la cuota"><option>+</option><option ${l.odds<0?'selected':''}>-</option></select><input class="od" inputmode="numeric" pattern="[0-9]{3,6}" placeholder="120" aria-label="Cuota americana" required value="${l.odds?Math.abs(l.odds):''}">${par?'<button type="button" data-del aria-label="Quitar selección">✕</button>':''}</div>`;
+const options=(sel)=>[...new Set([...Object.keys(ICON),sel])].filter(Boolean).map(v=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${ICON[v]||'🎯'} ${esc(v)}</option>`).join('');
+const leg=(l={},par)=>`<div class="leg ${par?'par':''}">${par?`<select class="full lsp" aria-label="Deporte">${options(l.sport)}</select><input class="full ev" placeholder="Partido (opcional)" value="${esc(l.event||'')}">`:''}<input class="full pick" placeholder="Selección" aria-label="Selección" required value="${esc(l.pick||'')}"><button type="button" class="sg" aria-label="Cambiar signo de la cuota">${l.odds<0?'−':'+'}</button><input class="od" inputmode="numeric" pattern="[0-9]{3,6}" placeholder="Cuota, ej. 120" aria-label="Cuota americana" required value="${l.odds?Math.abs(l.odds):''}">${par?'<button type="button" data-del aria-label="Quitar selección">✕</button>':''}</div>`;
 function form(b){
   const e=b||{type:'single',sport:'Fútbol',date:today(),legs:[{}],status:'pending'};
   sheet(b?'Editar apuesta':'Nueva apuesta',`<form id="bet" data-edit="${b?b.id:''}"><label>Tipo<select name="type">${Object.entries(TYPES).map(([v,n])=>`<option value="${v}" ${v===e.type?'selected':''}>${n}</option>`).join('')}</select></label>
-  <label>Deporte<select name="sport">${[...new Set(['Fútbol','Baloncesto','Béisbol','Fútbol americano','Hockey','Tenis','MMA/Boxeo','Varios',e.sport])].map(v=>`<option ${v===e.sport?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
+  <label id="sp">Deporte<select name="sport">${options(e.sport)}</select></label>
   <div id="one">${field('event','Evento o partido',e.event)}</div><div id="who">${field('player','Jugador',e.player)}</div><label>Selecciones y cuota</label><div id="legs"></div><button type="button" id="more" class="wide">+ Añadir selección</button>
   ${field('stake','Importe apostado',e.stake?e.stake/100:'','inputmode="decimal" required')}<p class="card" id="calc"></p>
   <label>Resultado<select name="status">${Object.entries(STATUS).map(([v,n])=>`<option value="${v}" ${v===e.status?'selected':''}>${n}</option>`).join('')}</select></label>${field('book','Casa de apuestas (opcional)',e.book)}${field('date','Fecha',e.date,'type="date" required')}<p></p><button class="primary wide">Guardar apuesta</button></form>`);
-  adapt(e.legs);
+  adapt(e.legs.map(l=>({sport:e.sport,...l})));
 }
-const readLegs=()=>[...document.querySelectorAll('.leg')].map(r=>({event:r.querySelector('.ev')?.value.trim()||'',pick:r.querySelector('.pick').value.trim(),odds:(r.querySelector('.sg').value==='-'?-1:1)*Number(r.querySelector('.od').value)}));
+const readLegs=()=>[...document.querySelectorAll('.leg')].map(r=>({event:r.querySelector('.ev')?.value.trim()||'',pick:r.querySelector('.pick').value.trim(),odds:(r.querySelector('.sg').textContent==='+'?1:-1)*Number(r.querySelector('.od').value),...(r.querySelector('.lsp')&&{sport:r.querySelector('.lsp').value})}));
 function adapt(legs=readLegs()){
   const f=$('#bet'),t=f.type.value,par=t==='parlay';
-  if(!par)legs=legs.slice(0,1);while(legs.length<(par?2:1))legs.push({});
+  if(!par)legs=legs.slice(0,1);while(legs.length<(par?2:1))legs.push({sport:f.sport.value});
   $('#legs').innerHTML=legs.map(l=>leg(l,par)).join('');
-  $('#more').hidden=!par;$('#one').hidden=par;$('#who').hidden=t!=='prop';f.event.required=!par;f.player.required=t==='prop';calc();
+  $('#more').hidden=!par;$('#sp').hidden=par;$('#one').hidden=par;$('#who').hidden=t!=='prop';f.event.required=!par;f.player.required=t==='prop';calc();
 }
 function calc(){const legs=readLegs(),stake=cents($('#bet').stake.value);const ok=stake>0&&legs.every(l=>Math.abs(l.odds)>=100),b={legs,stake};
   $('#calc').innerHTML=ok?`Cuota ${american(odds(b))}<br>Ganancia neta <b class="win">${money(payout(b)-stake)}</b><br>Pago total <b>${money(payout(b))}</b>`:'<span class="dim">Completa cuota (mínimo 100) e importe para ver el pago.</span>'}
 function detail(id){const b=D.bets.find(x=>x.id===id);
-  sheet(esc(title(b)),`<div class="card">${[['Tipo',TYPES[b.type]],['Deporte',b.sport],['Evento',b.type==='parlay'?'':b.event],['Cuota',american(odds(b))],['Apostado',money(b.stake)],['Pago total posible',money(payout(b))],['Ganancia neta posible',money(payout(b)-b.stake)],['Resultado neto',signed(net(b))],['Casa',b.book],['Fecha',b.date]].filter(r=>r[1]).map(r=>`<div class="row"><small>${r[0]}</small><span>${esc(r[1])}</span></div>`).join('')}</div>${b.legs.map(l=>`<div class="card">${esc(l.pick)} (${american(dec(l.odds))})<br><small>${esc(l.event)}</small></div>`).join('')}<div class="chips">${Object.entries(STATUS).map(([v,n])=>`<button data-status="${v}" data-bet="${id}" class="${v===b.status?'on':''}">${n}</button>`).join('')}</div><button class="wide" data-editbet="${id}">Editar</button> <button class="wide loss" data-remove="${id}">Eliminar</button>`)}
+  sheet(esc(title(b)),`<div class="card">${[['Tipo',TYPES[b.type]],['Deporte',b.sport],['Evento',b.type==='parlay'?'':b.event],['Cuota',american(odds(b))],['Apostado',money(b.stake)],['Pago total posible',money(payout(b))],['Ganancia neta posible',money(payout(b)-b.stake)],['Resultado neto',signed(net(b))],['Casa',b.book],['Fecha',b.date]].filter(r=>r[1]).map(r=>`<div class="row"><small>${r[0]}</small><span>${esc(r[1])}</span></div>`).join('')}</div>${b.legs.map(l=>`<div class="card">${esc(l.pick)} (${american(dec(l.odds))})<br><small>${l.sport?(ICON[l.sport]||'🎯')+' ':''}${esc(l.event)}</small></div>`).join('')}<div class="chips">${Object.entries(STATUS).map(([v,n])=>`<button data-status="${v}" data-bet="${id}" class="${v===b.status?'on':''}">${n}</button>`).join('')}</div><button class="wide" data-editbet="${id}">Editar</button> <button class="wide loss" data-remove="${id}">Eliminar</button>`)}
 function settings(){
   sheet('Ajustes',`<form id="initial">${field('v','Banca inicial',D.initial/100,'inputmode="decimal" required')}<button class="primary wide">Guardar banca inicial</button></form>
   <form id="move"><label>Movimiento<select name="k"><option value="1">Depósito</option><option value="-1">Retiro</option></select></label>${field('v','Importe','','inputmode="decimal" required')}<button class="wide">Registrar movimiento</button></form>
@@ -104,10 +108,12 @@ function csv(){const q=v=>`"${String(v).replace(/^([=+\-@\t\r])(?!\d+(\.\d+)?$)/
 /* Eventos */
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset,close=()=>$('#sheet').close();
-  if(d.tab){tab=d.tab;render();scrollTo(0,0)}
+  if(d.tab){tab=d.tab;render();$('#view').scrollTop=0}
   else if(d.filter){filter=d.filter;render()}
   else if(t.id==='add')form();else if(t.id==='gear')settings();else if('close'in d)close();
-  else if(t.id==='more'){adapt([...readLegs(),{}])}
+  else if(t.id==='more'){adapt([...readLegs(),{sport:$('#bet').sport.value}])}
+  else if(t.classList.contains('sg')){t.textContent=t.textContent==='+'?'−':'+';calc()}
+  else if('setup'in d)settings();
   else if('del'in d){const rows=[...document.querySelectorAll('.leg')];if(rows.length<=2)return alert('Un parlay necesita al menos 2 selecciones.');t.closest('.leg').remove();calc()}
   else if(d.id)detail(d.id);
   else if(d.status){if(commit(x=>x.bets.find(b=>b.id===d.bet).status=d.status))detail(d.bet)}
@@ -127,6 +133,7 @@ document.addEventListener('submit',e=>{
   else if(f.id==='move'){const c=cents(v('v'));if(!(int(c)&&c>0))return alert('Escribe un importe mayor que cero.');if(commit(x=>x.moves.push({amount:c*v('k'),date:today()})))settings()}
   else{const type=v('type'),old=D.bets.find(b=>b.id===f.dataset.edit);
     const b={id:old?old.id:'b'+Date.now().toString(36),created:old?old.created:Date.now(),type,sport:v('sport'),event:type==='parlay'?'':v('event'),player:type==='prop'?v('player'):'',book:v('book'),date:v('date'),status:v('status'),stake:cents(v('stake')),legs:readLegs()};
+    if(type==='parlay'){const u=[...new Set(b.legs.map(l=>l.sport))];b.sport=u.length>1?'Varios':u[0]}
     if(!valid({...blank(),bets:[b]})||b.legs.some(l=>!l.pick))return alert('Revisa selección, cuota (100 o más) e importe.');
     if(commit(x=>{const i=x.bets.findIndex(y=>y.id===b.id);i<0?x.bets.push(b):x.bets[i]=b}))$('#sheet').close()}
 });
