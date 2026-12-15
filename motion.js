@@ -36,4 +36,9 @@ const end=e=>{if(y0===null)return;y0=null;
 d.addEventListener('touchend',end);d.addEventListener('touchcancel',end);
 /* iOS solo aplica :active si existe un listener táctil */
 document.addEventListener('touchstart',()=>{},{passive:true});
+/* Deslizar el dedo sobre el selector de resultado */
+let seg=null,at=0;
+d.addEventListener('touchstart',e=>{seg=e.target.closest('.status');at=-1},{passive:true});
+d.addEventListener('touchmove',e=>{if(!seg)return;e.preventDefault();const r=seg.getBoundingClientRect();at=Math.max(0,Math.min(3,Math.floor((e.touches[0].clientX-r.left)/r.width*4)));seg.style.setProperty('--i',at);seg.style.setProperty('--c',COLORS[seg.children[at].dataset.status])},{passive:false});
+d.addEventListener('touchend',e=>{if(seg&&at>=0){e.preventDefault();seg.children[at].click()}seg=null},{passive:false});
 })();
