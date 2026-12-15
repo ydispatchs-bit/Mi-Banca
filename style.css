@@ -47,3 +47,7 @@ label{display:block;font-size:13px;color:var(--dim);margin-top:12px}label input,
 input,select{font-size:16px;min-width:0}input[type=date]{-webkit-appearance:none;appearance:none;max-width:100%;text-align:left}
 .leg{display:grid;grid-template-columns:56px minmax(0,1fr);gap:6px;margin-top:8px}.leg.par{grid-template-columns:56px minmax(0,1fr) 46px;padding:8px;border:1px solid var(--line);border-radius:var(--r)}.leg .full{grid-column:1/-1;width:100%}.leg button{padding:0}.sg{font-size:22px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{animation:none!important;transition:none!important}}
+/* Resumen unificado, estilo Salud */
+.hero,:root[data-theme=light] .hero{margin:0;border:0;border-radius:22px 22px 0 0;background:var(--card);text-align:left;padding:18px 18px 14px}
+.hero+.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;background:var(--card);border-radius:0 0 22px 22px;padding:0 18px 4px}
+.hero+.grid .card{background:none;border-radius:0;padding:12px 8px 12px 0;border-top:.5px solid color-mix(in srgb,var(--text) 20%,transparent)}
