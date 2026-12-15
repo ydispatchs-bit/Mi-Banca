@@ -107,3 +107,8 @@ dialog.tinted .group{border:.5px solid rgb(255 255 255/.14)}
 .plot .vl{position:absolute;top:0;bottom:0;width:1px;background:var(--dim);opacity:0}.plot .dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--text);opacity:0}.plot.on .vl,.plot.on .dot{opacity:1}
 .r2{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:.5px solid var(--sep)}.r2:first-child{border:0}.r2 .info{flex:1;min-width:0}.r2 i.mini{margin:0}.r2 b{white-space:nowrap}.r2 small{display:block}
 .hero+.grid b{font-size:18px;white-space:nowrap}
+/* Botón Guardar: barra fija al fondo, sin tapar campos */
+#bet .primary.wide{position:static;box-shadow:none;margin:0}
+.savebar{position:sticky;bottom:0;z-index:3;margin:0 -16px;padding:22px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 40%)}
+dialog:has(#bet){padding-bottom:0}
+#calc{font-size:14px;padding:8px 12px}
