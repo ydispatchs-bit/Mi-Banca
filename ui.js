@@ -10,9 +10,9 @@ const grouped=(list,key,head)=>{const g=new Map();list.forEach(b=>{const k=key(b
 const bySport=k=>`<button class="gh" data-sport="${esc(k)}">${ico(k,'mini')}<span>${esc(k)}</span><i class="chev">›</i></button>`;
 const byDay=k=>`<div class="gh"><span>${dayName(k)}</span></div>`;
 const empty='<p class="card dim">No hay apuestas aquí. Toca «Nueva apuesta» para registrar una.</p>';
-document.addEventListener('click',e=>{const t=e.target.closest('[data-sport],[data-sportclear]');if(!t)return;sportF=t.dataset.sport||'';tab='bets';render()});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-sport],[data-sportclear]');if(!t)return;sportF=t.dataset.sport||'';tab='bets';MiBanca.ui.render()});
 
-window.render=function(){
+MiBanca.ui.render=function(){
   if(tab!=='bets')sportF='';
   const root=document.documentElement,n=sum(D.bets,net),s=stats(D.bets),k=streaks();
   root.dataset.theme=D.theme;root.style.setProperty('--tint',n>0?'#1f9d55':n<0?'#c8102e':'#3a4160');
@@ -28,17 +28,17 @@ window.render=function(){
   $('#add').hidden=tab==='stats';
 };
 
-const _sheet=window.sheet;
-window.sheet=function(name,html){
+const _sheet=MiBanca.ui.sheet;
+MiBanca.ui.sheet=function(name,html){
   const d=$('#sheet');if(!d.open||d.dataset.n!==name){d.classList.remove('tinted');d.style.removeProperty('--ga')}
   _sheet(name,html);const x=d.querySelector('[data-close]');
   x.className='x';x.setAttribute('aria-label','Cerrar');x.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 };
 
-window.detail=function(id,prev){
+MiBanca.ui.detail=function(id,prev){
   const b=D.bets.find(x=>x.id===id),from=prev||b.status,sp=[...new Set(b.type==='parlay'?b.legs.map(l=>l.sport||b.sport):[b.sport])];
   const kv=([k,v])=>v?`<div class="line"><span>${k}</span><b class="u">${esc(v)}</b></div>`:'';
-  sheet(esc(title(b)),`<div class="hd">${icons(b)}<div class="mid"><b>${american(odds(b))}</b><small>${money(b.stake)}</small></div><div class="e"><small>${b.status==='pending'?'Ganancia neta posible':'Resultado neto'}</small><b class="${tone(net(b))}">${b.status==='pending'?money(payout(b)-b.stake):signed(net(b))}</b></div></div>
+  MiBanca.ui.sheet(esc(title(b)),`<div class="hd">${icons(b)}<div class="mid"><b>${american(odds(b))}</b><small>${money(b.stake)}</small></div><div class="e"><small>${b.status==='pending'?'Ganancia neta posible':'Resultado neto'}</small><b class="${tone(net(b))}">${b.status==='pending'?money(payout(b)-b.stake):signed(net(b))}</b></div></div>
   <div class="chips status" style="--i:${pos(from)};--c:${COLORS[from]}">${Object.entries(STATUS).map(([v,x])=>`<button data-status="${v}" data-bet="${id}" class="${v===b.status?'on':''}">${x}</button>`).join('')}</div>
   <div class="group"><p class="gt">Pago</p><div class="t4">${[['Cuota',american(odds(b))],['Apostado',money(b.stake)],['Pago total',money(payout(b))],['Ganancia neta',money(payout(b)-b.stake)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></div>
   <div class="group"><p class="gt">Selecciones</p>${b.legs.map(l=>`<div class="line"><span>${ico(l.sport||b.sport,'mini')}<span class="u">${esc(sel(l))}</span>${l.event?`<br><small class="u">${esc(l.event)}</small>`:''}</span><b>${american(dec(l.odds))}</b></div>`).join('')}</div>
@@ -58,19 +58,20 @@ function perf(key,name,sp){
   return`<h2>${name}</h2>`+(e.length?`<section class="panel">${e.map(([k,a])=>{const x=stats(a);return`<div class="r2">${sp?ico(k,'mini'):''}<div class="info"><strong>${esc(k)}</strong><small>${x.total} apuestas · ${x.w}-${x.l} · ROI ${pct(x.roi)}</small></div><b class="${tone(x.n)}">${signed(x.n)}</b></div>`}).join('')}</section>`:'<p class="dim">Sin datos todavía.</p>')}
 
 /* Fase 2: nueva apuesta con cuadrícula de deportes */
-const _form=window.form;
-window.form=function(b){
+const _form=MiBanca.ui.form;
+MiBanca.ui.form=function(b){
   _form(b);const f=$('#bet'),old=$('#sp'),sl=f.sport,box=document.createElement('div');box.id='sp';sl.hidden=true;
   const g=document.createElement('div');g.className='sports';
   g.innerHTML=[...sl.options].map(o=>`<button type="button" class="sp${o.value===sl.value?' on':''}" data-sp="${esc(o.value)}">${ico(o.value)}<span>${esc(o.value)}</span></button>`).join('');
-  const l=document.createElement('p');l.className='lbl';l.textContent='Deporte';box.append(l,sl,g);old.replaceWith(box);const pair=document.createElement('div');pair.className='pair';const sk=f.stake.closest('label');sk.before(pair);pair.append(sk,$('#calc'));
+  const l=document.createElement('p');l.className='lbl';l.textContent='Deporte';box.append(l,sl,g);old.replaceWith(box);let warned=false;f.addEventListener('invalid',e=>{if(f.type.value==='parlay'&&e.target.closest('.leg')){e.preventDefault();if(!warned){warned=true;setTimeout(()=>warned=false);MiBanca.alert('Completa la selección y la cuota de cada selección del parlay.')}}},true);
+  const pair=document.createElement('div');pair.className='pair';const sk=f.stake.closest('label');sk.before(pair);pair.append(sk,$('#calc'));
   const st=f.status,so=[...st.options],rs=document.createElement('div');rs.innerHTML='<p class="lbl">Resultado</p><div class="seg eq">'+so.map(o=>`<label><input type="radio" name="status" value="${o.value}" ${o.selected?'checked':''}><span>${o.textContent}</span></label>`).join('')+'</div>';st.closest('label').replaceWith(rs);const sv=f.querySelector('.primary'),bar=document.createElement('div');bar.className='savebar';sv.replaceWith(bar);bar.append(sv);
 };
 document.addEventListener('click',e=>{const t=e.target.closest('[data-sp]');if(!t)return;$('#bet').sport.value=t.dataset.sp;t.parentNode.querySelectorAll('.sp').forEach(x=>x.classList.toggle('on',x===t))});
 
 /* Ganancia estimada junto al importe */
-const _calc=window.calc;
-window.calc=function(){_calc();const c=$('#calc'),f=$('#bet'),legs=readLegs(),stake=cents(f.stake.value),ok=stake>0&&legs.every(l=>Math.abs(l.odds)>=100);
+const _calc=MiBanca.ui.calc;
+MiBanca.ui.calc=function(){_calc();const c=$('#calc'),f=$('#bet'),legs=readLegs(),stake=cents(f.stake.value),ok=stake>0&&legs.every(l=>Math.abs(l.odds)>=100);
   c.innerHTML=`<span class="lb">Ganancia estimada</span><div class="val ${ok?'win':'zero'}">${ok?money(payout({legs,stake})-stake):'—'}</div>`};
 
 /* Fase 3: deslizar entre apuestas */
@@ -81,6 +82,6 @@ dlg.addEventListener('touchend',e=>{
   if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.5)return;
   const ids=[...document.querySelectorAll('#view .r3')].map(x=>x.dataset.id),nx=ids[ids.indexOf(dlg.dataset.id)+(dx<0?1:-1)];if(!nx)return;
   const o=dx<0?-1:1,a=dlg.animate([{transform:'none'},{transform:`translateX(${o*100}%)`,opacity:0}],{duration:200,easing:'ease-in',fill:'forwards'});
-  a.onfinish=()=>{detail(nx);a.cancel();dlg.animate([{transform:`translateX(${-o*60}%)`,opacity:0},{transform:'none',opacity:1}],{duration:380,easing:'cubic-bezier(.32,.72,0,1)'})}});
-render();
+  a.onfinish=()=>{MiBanca.ui.detail(nx);a.cancel();dlg.animate([{transform:`translateX(${-o*60}%)`,opacity:0},{transform:'none',opacity:1}],{duration:380,easing:'cubic-bezier(.32,.72,0,1)'})}});
+MiBanca.ui.render();
 })();

@@ -125,3 +125,8 @@ dialog:has(#bet){padding-bottom:0}
 dialog:has(#bet) .top::before{display:none}
 dialog:has(#bet) .top{background:var(--bg);padding-bottom:12px}
 .r2 .info small{white-space:normal;overflow:visible}
+/* Refinado: tipografía, superficies, cristal */
+h1,h2,.big,.hd .mid b{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",system-ui,sans-serif}
+.panel,.hero,.hero+.grid,.group,.card{box-shadow:inset 0 .5px 0 rgb(255 255 255/.08),0 8px 24px rgb(0 0 0/.18)}
+dialog:not(.tinted){background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%)}
+dialog{box-shadow:0 -10px 50px rgb(0 0 0/.45)}

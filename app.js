@@ -1,4 +1,6 @@
 'use strict';
+/* Espacio de nombres: la interfaz se engancha en MiBanca.ui y los avisos en MiBanca.alert/confirm; nada se sobrescribe en window. */
+const MiBanca=globalThis.MiBanca={alert:m=>window.alert(m),confirm:m=>window.confirm(m),ui:{render,sheet,detail,form,calc}};
 const KEY='miBanca',$=s=>document.querySelector(s),STATUS={pending:'Pendiente',won:'Ganada',lost:'Perdida',void:'Nula'},TYPES={single:'Sencilla',parlay:'Parlay',prop:'Player Prop'};
 const blank=()=>({version:1,initial:0,moves:[],bets:[],theme:'dark'});
 const F='fill="currentColor" stroke="none"',BALL='<circle cx="12" cy="12" r="9"/>';
@@ -37,14 +39,14 @@ function valid(d){
   const ids=new Set();
   return d&&d.version===1&&int(d.initial)&&d.initial>=0&&['dark','light'].includes(d.theme)&&Array.isArray(d.moves)&&Array.isArray(d.bets)
   &&d.moves.every(m=>m&&int(m.amount)&&isDate(m.date))
-  &&d.bets.every(b=>b&&str(b.id)&&/^\w+$/.test(b.id)&&!ids.has(b.id)&&ids.add(b.id)&&b.type in TYPES&&b.status in STATUS&&int(b.stake)&&b.stake>0&&isDate(b.date)&&int(b.created)
+  &&d.bets.every(b=>b&&str(b.id)&&/^[\w-]+$/.test(b.id)&&!ids.has(b.id)&&ids.add(b.id)&&b.type in TYPES&&b.status in STATUS&&int(b.stake)&&b.stake>0&&isDate(b.date)&&int(b.created)
     &&['sport','event','player','book'].every(k=>str(b[k]))&&Array.isArray(b.legs)&&b.legs.length>=(b.type==='parlay'?2:1)&&b.legs.every(l=>l&&str(l.pick)&&str(l.event)&&(l.player===undefined||str(l.player))&&(l.sport===undefined||str(l.sport))&&int(l.odds)&&Math.abs(l.odds)>=100));
 }
 function commit(change){
-  if(locked)return alert('Los datos guardados no se pueden leer. Importa una copia o restablece desde Ajustes.'),false;
+  if(locked)return MiBanca.alert('Los datos guardados no se pueden leer. Importa una copia o restablece desde Ajustes.'),false;
   const next=JSON.parse(JSON.stringify(D));change(next);
-  try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){alert('No se pudo guardar. Revisa el espacio o el modo privado de Safari.');return false}
-  D=next;render();return true;
+  try{localStorage.setItem(KEY,JSON.stringify(next))}catch(e){MiBanca.alert('No se pudo guardar. Revisa el espacio o el modo privado de Safari.');return false}
+  D=next;MiBanca.ui.render();return true;
 }
 function replace(data){const was=locked;locked=false;if(!commit(d=>Object.assign(d,data)))locked=was}
 
@@ -91,7 +93,7 @@ const leg=(l={},par)=>`<div class="leg ${par?'par':''}">${par?`<select class="fu
 function form(b){
   const e=b||{type:'single',sport:'Fútbol',date:today(),legs:[{}],status:'pending'};
   let book=e.book||'';if(!b){try{book=localStorage.getItem('miBancaBook')??recent()[0]?.book??''}catch(x){}}
-  sheet(b?'Editar apuesta':'Nueva apuesta',`<form id="bet" data-edit="${b?b.id:''}"><div class="seg">${Object.entries(TYPES).map(([v,n])=>`<label><input type="radio" name="type" value="${v}" ${v===e.type?'checked':''}><span>${n}</span></label>`).join('')}</div>
+  MiBanca.ui.sheet(b?'Editar apuesta':'Nueva apuesta',`<form id="bet" data-edit="${b?b.id:''}"><div class="seg">${Object.entries(TYPES).map(([v,n])=>`<label><input type="radio" name="type" value="${v}" ${v===e.type?'checked':''}><span>${n}</span></label>`).join('')}</div>
   <label id="sp">Deporte<select name="sport">${options(e.sport)}</select></label>
   <div id="one">${field('event','Evento o partido',e.event)}</div><div id="who">${field('player','Jugador',e.player)}</div><label>Selecciones y cuota</label><div id="legs"></div><button type="button" id="more" class="wide">+ Añadir selección</button>
   ${field('stake','Importe apostado',e.stake?e.stake/100:'','inputmode="decimal" required')}<p class="card" id="calc"></p>
@@ -103,26 +105,26 @@ function adapt(legs=readLegs()){
   const f=$('#bet'),t=f.type.value,par=t==='parlay';
   if(!par)legs=legs.slice(0,1);while(legs.length<(par?2:1))legs.push({sport:f.sport.value});
   $('#legs').innerHTML=legs.map(l=>leg(l,par)).join('');
-  $('#more').hidden=!par;$('#sp').hidden=par;$('#one').hidden=par;$('#who').hidden=t!=='prop';f.event.required=!par;f.player.required=t==='prop';calc();
+  $('#more').hidden=!par;$('#sp').hidden=par;$('#one').hidden=par;$('#who').hidden=t!=='prop';f.event.required=!par;f.player.required=t==='prop';MiBanca.ui.calc();
 }
 function calc(){const legs=readLegs(),stake=cents($('#bet').stake.value);const ok=stake>0&&legs.every(l=>Math.abs(l.odds)>=100),b={legs,stake};
   $('#calc').innerHTML=ok?`Cuota ${american(odds(b))}<br>Ganancia neta <b class="win">${money(payout(b)-stake)}</b><br>Pago total <b>${money(payout(b))}</b>`:'<span class="dim">Completa cuota (mínimo 100) e importe para ver el pago.</span>'}
 const COLORS={pending:'#55555a',won:'#248a3d',lost:'#d70015',void:'#55555a'},pos=v=>Object.keys(STATUS).indexOf(v);
 function detail(id,prev){const b=D.bets.find(x=>x.id===id),from=prev||b.status;
   const cell=([k,v,w])=>v?`<div class="${w||''}"><small>${k}</small><span>${esc(v)}</span></div>`:'';
-  sheet(esc(title(b)),`<div class="card facts">${[['Evento',b.type==='parlay'?'':b.event,'all'],['Cuota',american(odds(b))],['Apostado',money(b.stake)],['Resultado neto',signed(net(b))],['Pago total posible',money(payout(b))],['Ganancia neta posible',money(payout(b)-b.stake)],['Fecha',b.date],['Tipo',TYPES[b.type]],['Deporte',b.sport],['Casa',b.book]].map(cell).join('')}</div>${b.legs.map(l=>`<div class="card">${esc(sel(l))} (${american(dec(l.odds))})${l.event?`<br><small>${l.sport?ico(l.sport,'mini'):''}${esc(l.event)}</small>`:''}</div>`).join('')}<div class="chips status" style="--i:${pos(from)};--c:${COLORS[from]}">${Object.entries(STATUS).map(([v,n])=>`<button data-status="${v}" data-bet="${id}" class="${v===b.status?'on':''}">${n}</button>`).join('')}</div><button class="wide" data-editbet="${id}">Editar</button> <button class="wide loss" data-remove="${id}">Eliminar</button>`);
+  MiBanca.ui.sheet(esc(title(b)),`<div class="card facts">${[['Evento',b.type==='parlay'?'':b.event,'all'],['Cuota',american(odds(b))],['Apostado',money(b.stake)],['Resultado neto',signed(net(b))],['Pago total posible',money(payout(b))],['Ganancia neta posible',money(payout(b)-b.stake)],['Fecha',b.date],['Tipo',TYPES[b.type]],['Deporte',b.sport],['Casa',b.book]].map(cell).join('')}</div>${b.legs.map(l=>`<div class="card">${esc(sel(l))} (${american(dec(l.odds))})${l.event?`<br><small>${l.sport?ico(l.sport,'mini'):''}${esc(l.event)}</small>`:''}</div>`).join('')}<div class="chips status" style="--i:${pos(from)};--c:${COLORS[from]}">${Object.entries(STATUS).map(([v,n])=>`<button data-status="${v}" data-bet="${id}" class="${v===b.status?'on':''}">${n}</button>`).join('')}</div><button class="wide" data-editbet="${id}">Editar</button> <button class="wide loss" data-remove="${id}">Eliminar</button>`);
   if(from!==b.status){const c=$('.status');c.offsetWidth;c.style.setProperty('--i',pos(b.status));c.style.setProperty('--c',COLORS[b.status])}
 }
 function settings(){
   const row=(act,label,cls='')=>`<button class="line ${cls}" data-act="${act}"><span>${label}</span><span class="dim">›</span></button>`;
   let en=false;try{en=localStorage.getItem('miBancaLang')==='en'}catch(e){}
-  sheet('Ajustes',`<form id="initial" class="group"><label class="line"><span>Banca inicial</span><input name="v" inputmode="decimal" required value="${D.initial/100}"></label><button class="line go">Guardar banca inicial</button></form>
+  MiBanca.ui.sheet('Ajustes',`<form id="initial" class="group"><label class="line"><span>Banca inicial</span><input name="v" inputmode="decimal" required value="${D.initial/100}"></label><button class="line go">Guardar banca inicial</button></form>
   <form id="move" class="group"><label class="line"><span>Movimiento</span><select name="k"><option value="1">Depósito</option><option value="-1">Retiro</option></select></label><label class="line"><span>Importe</span><input name="v" inputmode="decimal" placeholder="0.00" required></label><button class="line go">Registrar movimiento</button></form>
   ${D.moves.length?`<div class="group">${D.moves.map((m,i)=>`<div class="line"><span>${m.amount>0?'Depósito':'Retiro'} ${signed(m.amount)}<br><small>${m.date}</small></span><button class="link loss" data-move="${i}">Eliminar</button></div>`).reverse().join('')}</div>`:''}
   <div class="group"><label class="line"><span>Idioma</span><select data-lang><option value="es">Español</option><option value="en" ${en?'selected':''}>English</option></select></label><div class="line"><span>Modo oscuro</span><button class="switch" role="switch" aria-label="Modo oscuro" aria-checked="${D.theme==='dark'}" data-act="theme"></button></div></div>
   <h2>Datos</h2><div class="group">${row('json','Exportar copia (JSON)')}${row('csv','Exportar historial (CSV)')}${row('import','Importar copia')}${row('reset','Restablecer datos','loss')}</div><p class="dim note">Tus datos viven solo en este dispositivo y navegador. Exporta copias con frecuencia.</p>`)}
 async function download(name,text,type){const f=new File([text],name,{type});
-  if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')alert('No se pudo compartir el archivo.')}return}
+  if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')MiBanca.alert('No se pudo compartir el archivo.')}return}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
 function csv(){const q=v=>`"${String(v).replace(/^([=+\-@\t\r])(?!\d+(\.\d+)?$)/,"'$1").replace(/"/g,'""')}"`;
   return'\ufeff'+[['Fecha','Tipo','Deporte','Evento','Jugador','Selección','Cuota','Importe','Estado','Neto','Casa'],...chrono().map(b=>[b.date,TYPES[b.type],b.sport,b.type==='parlay'?b.legs.map(l=>l.event).join(' / '):b.event,b.player,b.legs.map(sel).join(' / '),american(odds(b)),(b.stake/100).toFixed(2),STATUS[b.status],(net(b)/100).toFixed(2),b.book])].map(r=>r.map(q).join(',')).join('\r\n')}
@@ -130,42 +132,43 @@ function csv(){const q=v=>`"${String(v).replace(/^([=+\-@\t\r])(?!\d+(\.\d+)?$)/
 /* Eventos */
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset,close=()=>$('#sheet').close();
-  if(d.tab){tab=d.tab;render();$('#view').scrollTop=0}
-  else if(d.filter){filter=d.filter;render()}
-  else if(t.id==='add')form();else if(t.id==='gear')settings();else if('close'in d)close();
+  if(d.tab){tab=d.tab;MiBanca.ui.render();$('#view').scrollTop=0}
+  else if(d.filter){filter=d.filter;MiBanca.ui.render()}
+  else if(t.id==='add')MiBanca.ui.form();else if(t.id==='gear')settings();else if('close'in d)close();
   else if(t.id==='more'){adapt([...readLegs(),{sport:$('#bet').sport.value}])}
-  else if(t.classList.contains('sg')){t.textContent=t.textContent==='+'?'−':'+';calc()}
+  else if(t.classList.contains('sg')){t.textContent=t.textContent==='+'?'−':'+';MiBanca.ui.calc()}
   else if('setup'in d)settings();
-  else if('del'in d){const rows=[...document.querySelectorAll('.leg')];if(rows.length<=2)return alert('Un parlay necesita al menos 2 selecciones.');t.closest('.leg').remove();calc()}
-  else if(d.id)detail(d.id);
-  else if(d.status){const prev=D.bets.find(b=>b.id===d.bet).status;if(commit(x=>x.bets.find(b=>b.id===d.bet).status=d.status))detail(d.bet,prev)}
-  else if(d.editbet)form(D.bets.find(b=>b.id===d.editbet));
-  else if(d.remove){if(confirm('¿Eliminar esta apuesta?')&&commit(x=>x.bets=x.bets.filter(b=>b.id!==d.remove)))close()}
-  else if(d.move){if(confirm('¿Eliminar este movimiento?')&&commit(x=>x.moves.splice(+d.move,1)))settings()}
+  else if('del'in d){const rows=[...document.querySelectorAll('.leg')];if(rows.length<=2)return MiBanca.alert('Un parlay necesita al menos 2 selecciones.');t.closest('.leg').remove();MiBanca.ui.calc()}
+  else if(d.id)MiBanca.ui.detail(d.id);
+  else if(d.status){const prev=D.bets.find(b=>b.id===d.bet).status;if(commit(x=>x.bets.find(b=>b.id===d.bet).status=d.status))MiBanca.ui.detail(d.bet,prev)}
+  else if(d.editbet)MiBanca.ui.form(D.bets.find(b=>b.id===d.editbet));
+  else if(d.remove){if(MiBanca.confirm('¿Eliminar esta apuesta?')&&commit(x=>x.bets=x.bets.filter(b=>b.id!==d.remove)))close()}
+  else if(d.move){if(MiBanca.confirm('¿Eliminar este movimiento?')&&commit(x=>x.moves.splice(+d.move,1)))settings()}
   else if(d.act==='theme'){if(commit(x=>x.theme=x.theme==='dark'?'light':'dark'))settings()}
   else if(d.act==='json')download(`mi-banca-${today()}.json`,locked?localStorage.getItem(KEY):JSON.stringify(D,null,2),'application/json');
   else if(d.act==='csv')download(`mi-banca-${today()}.csv`,csv(),'text/csv');
   else if(d.act==='import')$('#file').click();
-  else if(d.act==='reset'){if(confirm('¿Borrar TODOS los datos? No se puede deshacer.')){replace(blank());close()}}
+  else if(d.act==='reset'){if(MiBanca.confirm('¿Borrar TODOS los datos? No se puede deshacer.')){replace(blank());close()}}
 });
-document.addEventListener('input',e=>{if(e.target.closest('#bet')){e.target.name==='type'?adapt():calc()}});
+document.addEventListener('input',e=>{if(e.target.closest('#bet')){e.target.name==='type'?adapt():MiBanca.ui.calc()}});
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,v=n=>f.elements[n].value.trim();
-  if(f.id==='initial'){const c=cents(v('v'));if(!(int(c)&&c>=0))return alert('Escribe un importe válido.');if(commit(x=>x.initial=c))settings()}
-  else if(f.id==='move'){const c=cents(v('v'));if(!(int(c)&&c>0))return alert('Escribe un importe mayor que cero.');if(commit(x=>x.moves.push({amount:c*v('k'),date:today()})))settings()}
+  if(f.id==='initial'){const c=cents(v('v'));if(!(int(c)&&c>=0))return MiBanca.alert('Escribe un importe válido.');if(commit(x=>x.initial=c))settings()}
+  else if(f.id==='move'){const c=cents(v('v'));if(!(int(c)&&c>0))return MiBanca.alert('Escribe un importe mayor que cero.');if(commit(x=>x.moves.push({amount:c*v('k'),date:today()})))settings()}
   else{const type=v('type'),old=D.bets.find(b=>b.id===f.dataset.edit);
-    const b={id:old?old.id:'b'+Date.now().toString(36),created:old?old.created:Date.now(),type,sport:v('sport'),event:type==='parlay'?'':v('event'),player:type==='prop'?v('player'):'',book:v('book'),date:v('date'),status:v('status'),stake:cents(v('stake')),legs:readLegs()};
+    const b={id:old?old.id:(crypto.randomUUID?crypto.randomUUID():'b'+Date.now().toString(36)),created:old?old.created:Date.now(),type,sport:v('sport'),event:type==='parlay'?'':v('event'),player:type==='prop'?v('player'):'',book:v('book'),date:v('date'),status:v('status'),stake:cents(v('stake')),legs:readLegs()};
+    if(type==='parlay'){if(b.legs.length<2)return MiBanca.alert('Un parlay necesita al menos 2 selecciones.');if(b.legs.some(l=>!l.pick||!(Math.abs(l.odds)>=100)))return MiBanca.alert('Completa la selección y la cuota de cada selección del parlay.')}
     if(type==='parlay'){const u=[...new Set(b.legs.map(l=>l.sport))];b.sport=u.length>1?'Varios':u[0]}
-    if(!valid({...blank(),bets:[b]})||b.legs.some(l=>!l.pick))return alert('Revisa selección, cuota (100 o más) e importe.');
+    if(!valid({...blank(),bets:[b]})||b.legs.some(l=>!l.pick))return MiBanca.alert('Revisa selección, cuota (100 o más) e importe.');
     if(commit(x=>{const i=x.bets.findIndex(y=>y.id===b.id);i<0?x.bets.push(b):x.bets[i]=b})){try{localStorage.setItem('miBancaBook',b.book)}catch(x){}$('#sheet').close()}}
 });
 $('#file').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const data=JSON.parse(await f.text());if(!valid(data))throw 0;
-    if(confirm(`La copia tiene ${data.bets.length} apuestas. ¿Reemplazar los datos actuales?`)){replace(data);$('#sheet').close()}}
-  catch(err){alert('Ese archivo no es una copia válida de Mi Banca. No se cambió nada.')}
+    if(MiBanca.confirm(`La copia tiene ${data.bets.length} apuestas. ¿Reemplazar los datos actuales?`)){replace(data);$('#sheet').close()}}
+  catch(err){MiBanca.alert('Ese archivo no es una copia válida de Mi Banca. No se cambió nada.')}
 });
 try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);if(!valid(d))throw 0;D=d}}catch(e){locked=true}
 addEventListener('storage',e=>{if(e.key===KEY)location.reload()});
-render();
+MiBanca.ui.render();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(console.warn);
