@@ -119,3 +119,9 @@ dialog:has(#bet){padding-bottom:0}
 #calc .lb{display:block;font-size:13px;color:var(--dim);margin-top:12px}
 #calc .val{display:flex;align-items:center;justify-content:center;min-height:46px;margin-top:6px;border-radius:14px;background:var(--card);font-weight:700;font-size:17px}
 .seg.eq{grid-auto-columns:minmax(0,1fr)}
+/* Estadísticas: panel único */
+.stat1{padding:0}.stat1 .top1{text-align:center;padding:20px 16px 16px;border-bottom:.5px solid var(--sep)}.stat1 .top1 small{display:block}
+/* Formulario: cabecera sólida, sin desenfoque que se monte sobre el selector */
+dialog:has(#bet) .top::before{display:none}
+dialog:has(#bet) .top{background:var(--bg);padding-bottom:12px}
+.r2 .info small{white-space:normal;overflow:visible}

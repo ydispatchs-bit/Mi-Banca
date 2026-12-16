@@ -23,7 +23,7 @@ window.render=function(){
   $('#view').innerHTML=(locked?'<p class="card loss">No se pudieron leer los datos. No se han sobrescrito.</p>':'')+(
   tab==='home'?`<section class="card hero"><small>Banca actual</small><div class="big">${money(bank())}</div><div class="${tone(s.n)}">${s.n<0?'▼':s.n>0?'▲':''} ${signed(s.n)} de balance neto</div><small>Aportado ${money(invested())}. En juego ${money(sum(D.bets.filter(b=>b.status==='pending'),b=>b.stake))}</small>${D.initial||D.moves.length?'':'<p><button data-setup class="link">Configurar banca inicial</button></p>'}</section><div class="grid">${m}</div><div class="row"><h2>Últimas apuestas</h2><button class="link" data-tab="bets">Ver todas</button></div>${D.bets.length?grouped(recent().slice(0,8),b=>b.sport,bySport):empty}`:
   tab==='bets'?`<div class="chips">${Object.entries({all:'Todas',pending:'Pendientes',won:'Ganadas',lost:'Perdidas',void:'Nulas'}).map(([f,x])=>`<button data-filter="${f}" class="${f===filter?'on':''}">${x}</button>`).join('')}</div>${sportF?`<button class="pill" data-sportclear>${ico(sportF,'mini')}<span>${esc(sportF)}</span><span aria-hidden="true">✕</span></button>`:''}${list.length?grouped(list,b=>b.date,byDay):empty}`:
-  `<section class="card hero"><small>Ganancias y pérdidas netas</small><div class="big ${tone(s.n)}">${signed(s.n)}</div></section><div class="grid">${cell('ROI',pct(s.roi))}${cell('Mejor racha',k.best)}${cell('Racha actual',k.now)}</div><br>${chart2()}${ring(s)}${perf(b=>b.sport,'Por deporte',1)}${perf(b=>TYPES[b.type],'Por tipo de apuesta')}`);
+  `<section class="panel stat1"><div class="top1"><small>Ganancias y pérdidas netas</small><div class="big ${tone(s.n)}">${signed(s.n)}</div><small class="${tone(s.n)}">ROI ${pct(s.roi)}</small></div>${ring(s)}</section>${perf(b=>b.sport,'Por deporte',1)}${perf(b=>TYPES[b.type],'Por tipo de apuesta')}`);
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   $('#add').hidden=tab==='stats';
 };
@@ -49,24 +49,10 @@ window.detail=function(id,prev){
 };
 
 /* Fase 2: estadísticas */
-let ser=[];
-const series=()=>{let t=0;return[{v:0,d:''},...chrono().filter(b=>b.status==='won'||b.status==='lost').map(b=>({v:t+=net(b),d:b.date}))]};
-const yOf=(v,lo,hi)=>110-(v-lo)/(hi-lo||1)*100;
-function chart2(){
-  ser=series();if(ser.length<2)return'';const n=ser.length,vs=ser.map(x=>x.v),lo=Math.min(...vs),hi=Math.max(...vs),t=vs[n-1],c=t<0?'var(--loss)':'var(--win)',X=i=>i/(n-1)*300,Y=v=>yOf(v,lo,hi);
-  const p=ser.map((x,i)=>i?`C${X(i-.5)},${Y(ser[i-1].v)} ${X(i-.5)},${Y(x.v)} ${X(i)},${Y(x.v)}`:`M0,${Y(x.v)}`).join('');
-  return`<div class="card chart"><div class="row"><small id="sd">Resultado neto acumulado</small><b id="sv" class="${tone(t)}">${signed(t)}</b></div><div class="plot"><svg viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".3"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs><path d="${p}V120H0Z" fill="url(#g)"/><path d="${p}" fill="none" stroke="${c}" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><i class="vl"></i><i class="dot"></i></div></div>`}
-let act=null;
-const scrub=e=>{const r=act.getBoundingClientRect(),n=ser.length,i=Math.max(0,Math.min(n-1,Math.round((e.clientX-r.left)/r.width*(n-1)))),vs=ser.map(x=>x.v),lo=Math.min(...vs),hi=Math.max(...vs);
-  act.classList.add('on');act.querySelector('.vl').style.left=act.querySelector('.dot').style.left=i/(n-1)*100+'%';act.querySelector('.dot').style.top=yOf(ser[i].v,lo,hi)/120*100+'%';
-  $('#sv').textContent=signed(ser[i].v);$('#sd').textContent=ser[i].d?dayName(ser[i].d):'Inicio'};
-document.addEventListener('pointerdown',e=>{act=e.target.closest('.plot');if(act)scrub(e)});
-document.addEventListener('pointermove',e=>{if(act)scrub(e)});
-for(const t of['pointerup','pointercancel'])document.addEventListener(t,()=>{if(!act)return;act.classList.remove('on');$('#sv').textContent=signed(ser[ser.length-1].v);$('#sd').textContent='Resultado neto acumulado';act=null});
 function ring(s){
   const seg=[[s.w,'var(--win)','Ganadas'],[s.l,'var(--loss)','Perdidas'],[s.v,'#8e8e93','Nulas'],[s.p,'#48484a','Pendientes']],C=263.9,T=s.total||1;let o=0;
   const arcs=seg.filter(x=>x[0]).map(([n,c])=>{const L=n/T*C,a=`<circle cx="50" cy="50" r="42" fill="none" stroke="${c}" stroke-width="10" stroke-dasharray="${Math.max(L-2,.1)} ${C}" stroke-dashoffset="${-o}" transform="rotate(-90 50 50)"/>`;o+=L;return a}).join('');
-  return`<section class="panel ringp"><div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--fill)" stroke-width="10"/>${arcs}</svg><div class="c"><b>${pct(s.hit)}</b><small>Aciertos</small></div></div><div class="lg"><div><span>Apuestas</span><b>${s.total}</b></div>${seg.map(([n,c,l])=>`<div><i style="background:${c}"></i><span>${l}</span><b>${n}</b></div>`).join('')}</div></section>`}
+  return`<div class="ringp"><div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--fill)" stroke-width="10"/>${arcs}</svg><div class="c"><b>${pct(s.hit)}</b><small>Aciertos</small></div></div><div class="lg"><div><span>Apuestas</span><b>${s.total}</b></div>${seg.map(([n,c,l])=>`<div><i style="background:${c}"></i><span>${l}</span><b>${n}</b></div>`).join('')}</div></div>`}
 function perf(key,name,sp){
   const g={};D.bets.forEach(b=>(g[key(b)]??=[]).push(b));const e=Object.entries(g);
   return`<h2>${name}</h2>`+(e.length?`<section class="panel">${e.map(([k,a])=>{const x=stats(a);return`<div class="r2">${sp?ico(k,'mini'):''}<div class="info"><strong>${esc(k)}</strong><small>${x.total} apuestas · ${x.w}-${x.l} · ROI ${pct(x.roi)}</small></div><b class="${tone(x.n)}">${signed(x.n)}</b></div>`}).join('')}</section>`:'<p class="dim">Sin datos todavía.</p>')}
