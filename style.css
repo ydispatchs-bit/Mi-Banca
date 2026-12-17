@@ -159,3 +159,7 @@ nav{grid-template-columns:repeat(4,1fr);--n:4}nav::before{width:calc((100% - 8px
 #toast{position:fixed;left:16px;right:16px;bottom:calc(88px + max(10px,env(safe-area-inset-bottom) - 10px));z-index:20;display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:640px;margin:auto;padding:6px 8px 6px 18px;border-radius:22px;background:rgb(40 40 44/.94);color:#fff;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);transform:translateY(30px);opacity:0;pointer-events:none;transition:transform .45s var(--ease),opacity .3s}
 #toast.on{transform:none;opacity:1;pointer-events:auto}#toast button{background:none;color:#ff9f0a;font-weight:700;min-height:40px}
 :root[data-theme=light] .due{color:#a85500}
+/* Ajustes: campos de lista sin caja de enfoque (estilo iOS) */
+.group .line input,.group .line select{outline:none;caret-color:var(--text)}
+.group .line:focus-within{background:color-mix(in srgb,var(--text) 5%,transparent)}
+.group .line input:focus{color:var(--text)}
