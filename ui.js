@@ -2,6 +2,7 @@
 /* Interfaz 3.0 (fase 1): Inicio, Apuestas y detalle. No toca cálculos ni datos. */
 (()=>{
 let sportF='';
+const extra=f=>{const bo=Number((f.elements.boost?.value||'').replace(',','.'))||0,py=f.elements.pay?cents(f.elements.pay.value)||0:0;return{...(bo>0&&{boost:bo}),...(py>0&&{pay:py})}};
 const FI=['all','pending','won','lost','void'];let lastF=filter;COLORS.all='#5a5a60';
 const applyTheme=()=>{const t=appTheme();document.documentElement.dataset.theme=t;$('meta[name=theme-color]').content=t==='dark'?'#000000':'#f2f2f7'};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
@@ -18,7 +19,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-sport],[da
 
 MiBanca.ui.render=function(){
   if(tab!=='bets')sportF='';
-  const root=document.documentElement,n=sum(D.bets,net),s=stats(D.bets),k=streaks();
+  const root=document.documentElement,n=sum(D.bets,net),s=stats(D.bets);
   applyTheme();root.style.setProperty('--tint',n>0?'#1f9d55':n<0?'#c8102e':'#3a4160');
   $('#title').textContent={home:'Mi Banca',bets:'Apuestas',stats:'Estadísticas',cuts:'Semanas'}[tab];
   const m=cell('ROI',pct(s.roi))+cell('Aciertos',pct(s.hit))+cell('Apuestas',s.total)+cell('Ganadas',s.w)+cell('Perdidas',s.l)+cell('Pendientes',s.p);
@@ -46,7 +47,7 @@ MiBanca.ui.detail=function(id,prev){
   <div class="chips status" style="--i:${pos(from)};--c:${COLORS[from]}">${Object.entries(STATUS).map(([v,x])=>`<button data-status="${v}" data-bet="${id}" class="${v===b.status?'on':''}">${x}</button>`).join('')}</div>
   <div class="group"><p class="gt">Pago</p><div class="t4">${[['Cuota',american(odds(b))],['Apostado',money(b.stake)],['Pago total',money(payout(b))],['Ganancia neta',money(payout(b)-b.stake)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></div>
   <div class="group"><p class="gt">Selecciones</p>${b.legs.map(l=>`<div class="line"><span>${ico(l.sport||b.sport,'mini')}<span class="u">${esc(sel(l))}</span>${l.event?`<br><small class="u">${esc(l.event)}</small>`:''}</span><b>${american(dec(l.odds))}</b></div>`).join('')}</div>
-  <div class="group">${[['Tipo',TYPES[b.type]],['Deporte',b.sport],['Casa',b.book,1],['Fecha',b.date]].map(kv).join('')}</div>
+  <div class="group">${[['Tipo',TYPES[b.type]],['Deporte',b.sport],['Profit boost',b.boost?'+'+b.boost+'%':''],['Pago manual',b.pay?money(b.pay):''],['Casa',b.book,1],['Fecha',b.date]].map(kv).join('')}</div>
   <div class="group"><button class="line go" data-repeat="${id}">Repetir apuesta</button><button class="line go" data-editbet="${id}">Editar</button><button class="line go loss" data-remove="${id}">Eliminar</button></div>`);
   const d=$('#sheet'),cs=sp.map(x=>(ICON[x]||ICON.Varios)[0]);d.classList.add('tinted');d.classList.toggle('single',sp.length===1);d.dataset.id=id;d.style.setProperty('--ga',cs[0]);d.style.setProperty('--gb',cs[1]||'#05070a');
   if(from!==b.status){const c=$('.status');c.offsetWidth;c.style.setProperty('--i',pos(b.status));c.style.setProperty('--c',COLORS[b.status])}
@@ -69,6 +70,7 @@ MiBanca.ui.form=function(b){
   g.innerHTML=[...sl.options].map(o=>`<button type="button" class="sp${o.value===sl.value?' on':''}" data-sp="${esc(o.value)}">${ico(o.value)}<span>${esc(o.value)}</span></button>`).join('');
   const l=document.createElement('p');l.className='lbl';l.textContent='Deporte';box.append(l,sl,g);old.replaceWith(box);let warned=false;f.addEventListener('invalid',e=>{if(f.type.value==='parlay'&&e.target.closest('.leg')){e.preventDefault();if(!warned){warned=true;setTimeout(()=>warned=false);MiBanca.alert('Completa la selección y la cuota de cada selección del parlay.')}}},true);
   const pair=document.createElement('div');pair.className='pair';const sk=f.stake.closest('label');sk.before(pair);pair.append(sk,$('#calc'));
+  const p2=document.createElement('div');p2.className='pair';p2.innerHTML=`<label>Profit boost (%)<input name="boost" inputmode="decimal" placeholder="0" value="${b&&b.boost?b.boost:''}"></label><label>Pago real (opcional)<input name="pay" inputmode="decimal" placeholder="Total que paga" value="${b&&b.pay?b.pay/100:''}"></label>`;pair.after(p2);
   const st=f.status,so=[...st.options],rs=document.createElement('div');rs.innerHTML='<p class="lbl">Resultado</p><div class="seg eq">'+so.map(o=>`<label><input type="radio" name="status" value="${o.value}" ${o.selected?'checked':''}><span>${o.textContent}</span></label>`).join('')+'</div>';st.closest('label').replaceWith(rs);const sg=rs.querySelector('.seg');sg.classList.add('stat');const paint=()=>{const r=[...sg.querySelectorAll('input')],i=r.findIndex(x=>x.checked);sg.style.setProperty('--i',i);sg.style.setProperty('--c',COLORS[r[i].value])};paint();sg.addEventListener('change',paint);const sv=f.querySelector('.primary'),bar=document.createElement('div');bar.className='savebar';sv.replaceWith(bar);bar.append(sv);
 };
 document.addEventListener('click',e=>{const t=e.target.closest('[data-sp]');if(!t)return;$('#bet').sport.value=t.dataset.sp;t.parentNode.querySelectorAll('.sp').forEach(x=>x.classList.toggle('on',x===t))});
@@ -76,7 +78,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-sp]');if(!
 /* Ganancia estimada junto al importe */
 const _calc=MiBanca.ui.calc;
 MiBanca.ui.calc=function(){_calc();const c=$('#calc'),f=$('#bet'),legs=readLegs(),stake=cents(f.stake.value),ok=stake>0&&legs.every(l=>Math.abs(l.odds)>=100);
-  c.innerHTML=`<span class="lb">Ganancia estimada</span><div class="val ${ok?'win':'zero'}">${ok?money(payout({legs,stake})-stake):'—'}</div>`};
+  c.innerHTML=`<span class="lb">Ganancia estimada</span><div class="val ${ok?'win':'zero'}">${ok?money(payout({legs,stake,...extra(f)})-stake):'—'}</div>`};
 
 /* Fase 3: deslizar entre apuestas */
 const dlg=$('#sheet');let st=null;
@@ -115,6 +117,6 @@ let tt;const toast=(msg,label,fn)=>{let t=$('#toast');if(!t){t=document.createEl
 const backup=()=>download('mi-banca-'+today()+'.json',locked?localStorage.getItem(KEY):JSON.stringify(D,null,2),'application/json');
 document.addEventListener('click',e=>{if(e.target.closest('[data-backup]'))backup()});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-remove]');if(!t)return;const snap=D.bets.find(b=>b.id===t.dataset.remove);setTimeout(()=>{if(snap&&!D.bets.some(b=>b.id===snap.id))toast('Apuesta eliminada','Deshacer',()=>commit(d=>{d.bets.push(snap)}))},0)},true);
-document.addEventListener('click',e=>{const t=e.target.closest('[data-repeat]');if(!t)return;const b=D.bets.find(x=>x.id===t.dataset.repeat);MiBanca.ui.form({...b,id:'repeat',status:'pending',date:today(),legs:b.legs.map(l=>({...l}))});$('#sheet h2').textContent='Nueva apuesta'});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-repeat]');if(!t)return;const b=D.bets.find(x=>x.id===t.dataset.repeat);const c={...b,id:'repeat',status:'pending',date:today(),legs:b.legs.map(l=>({...l}))};delete c.pay;MiBanca.ui.form(c);$('#sheet h2').textContent='Nueva apuesta'});
 MiBanca.ui.render();
 })();

@@ -1,6 +1,6 @@
 'use strict';
 /* Espacio de nombres: la interfaz se engancha en MiBanca.ui y los avisos en MiBanca.alert/confirm; nada se sobrescribe en window. */
-const MiBanca=globalThis.MiBanca={alert:m=>window.alert(m),confirm:m=>window.confirm(m),ui:{render,sheet,detail,form,calc}};
+const MiBanca=globalThis.MiBanca={alert:m=>window.alert(m),confirm:m=>window.confirm(m),ui:{sheet,form,calc}};
 const themeMode=()=>{try{return localStorage.getItem('miBancaTheme')||'auto'}catch(e){return'auto'}},appTheme=()=>{const m=themeMode();return m==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m};
 const markBackup=()=>{try{localStorage.setItem('miBancaBackup',today())}catch(e){}},lastBackup=()=>{try{return localStorage.getItem('miBancaBackup')}catch(e){return null}},daysBackup=()=>{const b=lastBackup();return b?Math.floor((Date.parse(today())-Date.parse(b))/864e5):Infinity};
 const KEY='miBanca',$=s=>document.querySelector(s),STATUS={pending:'Pendiente',won:'Ganada',lost:'Perdida',void:'Nula'},TYPES={single:'Sencilla',parlay:'Parlay',prop:'Player Prop'};
@@ -22,7 +22,7 @@ let D=blank(),locked=false,tab='home',filter='all';
 const dec=o=>o>0?1+o/100:1+100/-o;
 const odds=b=>b.legs.reduce((a,l)=>a*dec(l.odds),1);
 const american=d=>d>=2?'+'+Math.round((d-1)*100):String(Math.round(-100/(d-1)));
-const payout=b=>Math.round(b.stake*odds(b));
+const payout=b=>b.pay>0?b.pay:b.boost>0?Math.round(b.stake+(b.stake*odds(b)-b.stake)*(1+b.boost/100)):Math.round(b.stake*odds(b));
 const net=b=>b.status==='won'?payout(b)-b.stake:b.status==='lost'?-b.stake:0;
 const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);
 const chrono=()=>[...D.bets].sort((a,b)=>a.date.localeCompare(b.date)||a.created-b.created);
@@ -31,7 +31,6 @@ function stats(list){
   const staked=sum(list.filter(b=>b.status==='won'||b.status==='lost'),b=>b.stake),n=sum(list,net);
   return{n,w,l,p:list.filter(b=>b.status==='pending').length,v:list.filter(b=>b.status==='void').length,total:list.length,roi:staked?n/staked*100:0,hit:w+l?w/(w+l)*100:0};
 }
-function streaks(){let best=0,run=0,last='';for(const b of chrono()){if(b.status!=='won'&&b.status!=='lost')continue;run=b.status===last?run+1:1;last=b.status;if(last==='won')best=Math.max(best,run)}return{best,now:run?run+(last==='won'?' ganadas':' perdidas'):'Sin racha'}}
 const invested=()=>D.initial+sum(D.moves,m=>m.amount);
 const bank=()=>invested()+sum(D.bets,net);
 
@@ -41,7 +40,7 @@ function valid(d){
   const ids=new Set();
   return d&&d.version===1&&int(d.initial)&&d.initial>=0&&['dark','light'].includes(d.theme)&&Array.isArray(d.moves)&&Array.isArray(d.bets)
   &&d.moves.every(m=>m&&int(m.amount)&&isDate(m.date))&&(d.cuts===undefined||Array.isArray(d.cuts)&&d.cuts.every(c=>c&&int(c.amount)&&int(c.base)&&int(c.net)&&isDate(c.date)&&Array.isArray(c.ids)&&c.ids.every(str)))
-  &&d.bets.every(b=>b&&str(b.id)&&/^[\w-]+$/.test(b.id)&&!ids.has(b.id)&&ids.add(b.id)&&b.type in TYPES&&b.status in STATUS&&int(b.stake)&&b.stake>0&&isDate(b.date)&&int(b.created)
+  &&d.bets.every(b=>b&&str(b.id)&&/^[\w-]+$/.test(b.id)&&!ids.has(b.id)&&ids.add(b.id)&&b.type in TYPES&&b.status in STATUS&&int(b.stake)&&b.stake>0&&isDate(b.date)&&int(b.created)&&(b.boost===undefined||(typeof b.boost==='number'&&b.boost>0&&b.boost<=1000))&&(b.pay===undefined||(int(b.pay)&&b.pay>0))
     &&['sport','event','player','book'].every(k=>str(b[k]))&&Array.isArray(b.legs)&&b.legs.length>=(b.type==='parlay'?2:1)&&b.legs.every(l=>l&&str(l.pick)&&str(l.event)&&(l.player===undefined||str(l.player))&&(l.sport===undefined||str(l.sport))&&int(l.odds)&&Math.abs(l.odds)>=100));
 }
 function commit(change){
@@ -62,29 +61,8 @@ const title=b=>b.type==='parlay'?`Parlay de ${b.legs.length}`:b.type==='prop'?b.
 const cell=(k,v)=>`<div class="card"><small>${k}</small><b>${v}</b></div>`;
 function icons(b){let a=[...new Set(b.type==='parlay'?b.legs.map(l=>l.sport||b.sport):[b.sport])];const names=a.join(', ');if(b.type==='parlay'&&a.length<2)a=[a[0],a[0]];
   return`<span class="icons" role="img" aria-label="${esc(names)}">${a.slice(0,3).map(x=>ico(x)).join('')}${a.length>3?`<small>+${a.length-3}</small>`:''}</span>`}
-const col=n=>(ICON[n]||ICON.Varios)[0];
-const tint=b=>{const a=[...new Set(b.type==='parlay'?b.legs.map(l=>l.sport||b.sport):[b.sport])];return`--a:${col(a[0])};--b:${a[1]?col(a[1]):'transparent'}`};
 const sel=l=>[l.player,l.pick].filter(Boolean).join(': ');
-const card=b=>`<button class="bet ${b.status}" style="${tint(b)}" data-id="${b.id}">${icons(b)}<div class="info"><strong>${esc(title(b))}</strong><div class="bp">${esc(b.legs.map(sel).join(' · '))}</div><small>${american(odds(b))} · ${money(b.stake)}</small></div><div class="res"><small>${STATUS[b.status]}</small><b class="${tone(net(b))}">${b.status==='pending'?money(payout(b)-b.stake):signed(net(b))}</b></div></button>`;
-const list=a=>a.length?a.map(card).join(''):'<p class="card dim">No hay apuestas aquí. Toca «Nueva apuesta» para registrar una.</p>';
 const recent=()=>chrono().reverse();
-function chart(){let t=0;const p=[0,...chrono().filter(b=>b.status==='won'||b.status==='lost').map(b=>t+=net(b))];if(p.length<2)return'';const lo=Math.min(...p),hi=Math.max(...p),y=v=>110-(v-lo)/(hi-lo||1)*100,x=i=>i/(p.length-1)*300;
-  const d=p.map((v,i)=>i?`C${x(i-.5)},${y(p[i-1])} ${x(i-.5)},${y(v)} ${x(i)},${y(v)}`:`M0,${y(v)}`).join(''),c=t<0?'var(--loss)':'var(--win)';
-  return`<div class="card chart"><div class="row"><small>Resultado neto acumulado</small><b class="${tone(t)}">${signed(t)}</b></div><svg viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".3"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs><path d="${d}V120H0Z" fill="url(#g)"/><path d="${d}" fill="none" stroke="${c}" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg></div>`}
-function groups(key,name){const g={};D.bets.forEach(b=>(g[key(b)]??=[]).push(b));return`<h2>${name}</h2>`+(Object.entries(g).map(([k,a])=>{const s=stats(a);return`<div class="card row perf"><div class="info"><strong>${ICON[k]?ico(k,'mini'):''}${esc(k)}</strong><small>${s.total} apuestas · ${s.w}-${s.l} · ROI ${pct(s.roi)}</small></div><b class="${tone(s.n)}">${signed(s.n)}</b></div>`}).join('')||'<p class="dim">Sin datos todavía.</p>')}
-function render(){
-  document.documentElement.dataset.theme=D.theme;
-  $('meta[name=theme-color]').content=D.theme==='dark'?'#000000':'#f2f2f7';
-  const s=stats(D.bets),k=streaks();
-  $('#title').textContent={home:'Mi Banca',bets:'Apuestas',stats:'Estadísticas'}[tab];
-  const metrics=cell('ROI',pct(s.roi))+cell('Aciertos',pct(s.hit))+cell('Apuestas',s.total)+cell('Ganadas',s.w)+cell('Perdidas',s.l)+cell('Pendientes',s.p);
-  $('#view').innerHTML=(locked?'<p class="card loss">No se pudieron leer los datos. No se han sobrescrito.</p>':'')+(
-  tab==='home'?`<section class="card hero"><small>Banca actual</small><div class="big">${money(bank())}</div><div class="${tone(s.n)}">${s.n<0?'▼':s.n>0?'▲':''} ${signed(s.n)} de balance neto</div><small>Aportado ${money(invested())}. En juego ${money(sum(D.bets.filter(b=>b.status==='pending'),b=>b.stake))}</small>${D.initial||D.moves.length?'':'<p><button data-setup class="link">Configurar banca inicial</button></p>'}</section><div class="grid">${metrics}</div><div class="row"><h2>Últimas apuestas</h2><button class="link" data-tab="bets">Ver todas</button></div>${list(recent().slice(0,4))}`:
-  tab==='bets'?`<div class="chips">${Object.entries({all:'Todas',pending:'Pendientes',won:'Ganadas',lost:'Perdidas',void:'Nulas'}).map(([f,n])=>`<button data-filter="${f}" class="${f===filter?'on':''}">${n}</button>`).join('')}</div>${list(recent().filter(b=>filter==='all'||b.status===filter))}`:
-  `<section class="card hero"><small>Ganancias y pérdidas netas</small><div class="big ${tone(s.n)}">${signed(s.n)}</div></section><div class="grid">${metrics}${cell('Nulas',s.v)}${cell('Mejor racha',k.best)}${cell('Racha actual',k.now)}</div><br>${chart()}${groups(b=>b.sport,'Por deporte')}${groups(b=>TYPES[b.type],'Por tipo de apuesta')}`);
-  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  $('#add').hidden=tab==='stats';
-}
 
 /* Hojas */
 function sheet(name,html){const d=$('#sheet'),y=d.open&&d.dataset.n===name?d.scrollTop:0;d.dataset.n=name;d.innerHTML=`<div class="row top"><h2 tabindex="-1" autofocus>${name}</h2><button type="button" data-close>Cerrar</button></div>${html}`;if(!d.open)d.showModal();d.scrollTop=y}
@@ -112,11 +90,6 @@ function adapt(legs=readLegs()){
 function calc(){const legs=readLegs(),stake=cents($('#bet').stake.value);const ok=stake>0&&legs.every(l=>Math.abs(l.odds)>=100),b={legs,stake};
   $('#calc').innerHTML=ok?`Cuota ${american(odds(b))}<br>Ganancia neta <b class="win">${money(payout(b)-stake)}</b><br>Pago total <b>${money(payout(b))}</b>`:'<span class="dim">Completa cuota (mínimo 100) e importe para ver el pago.</span>'}
 const COLORS={pending:'#55555a',won:'#248a3d',lost:'#d70015',void:'#55555a'},pos=v=>Object.keys(STATUS).indexOf(v);
-function detail(id,prev){const b=D.bets.find(x=>x.id===id),from=prev||b.status;
-  const cell=([k,v,w])=>v?`<div class="${w||''}"><small>${k}</small><span>${esc(v)}</span></div>`:'';
-  MiBanca.ui.sheet(esc(title(b)),`<div class="card facts">${[['Evento',b.type==='parlay'?'':b.event,'all'],['Cuota',american(odds(b))],['Apostado',money(b.stake)],['Resultado neto',signed(net(b))],['Pago total posible',money(payout(b))],['Ganancia neta posible',money(payout(b)-b.stake)],['Fecha',b.date],['Tipo',TYPES[b.type]],['Deporte',b.sport],['Casa',b.book]].map(cell).join('')}</div>${b.legs.map(l=>`<div class="card">${esc(sel(l))} (${american(dec(l.odds))})${l.event?`<br><small>${l.sport?ico(l.sport,'mini'):''}${esc(l.event)}</small>`:''}</div>`).join('')}<div class="chips status" style="--i:${pos(from)};--c:${COLORS[from]}">${Object.entries(STATUS).map(([v,n])=>`<button data-status="${v}" data-bet="${id}" class="${v===b.status?'on':''}">${n}</button>`).join('')}</div><button class="wide" data-editbet="${id}">Editar</button> <button class="wide loss" data-remove="${id}">Eliminar</button>`);
-  if(from!==b.status){const c=$('.status');c.offsetWidth;c.style.setProperty('--i',pos(b.status));c.style.setProperty('--c',COLORS[b.status])}
-}
 function settings(){
   const row=(act,label,cls='')=>`<button class="line ${cls}" data-act="${act}"><span>${label}</span><span class="dim">›</span></button>`;
   let en=false;try{en=localStorage.getItem('miBancaLang')==='en'}catch(e){}
@@ -159,6 +132,10 @@ document.addEventListener('submit',e=>{
   else if(f.id==='move'){const c=cents(v('v'));if(!(int(c)&&c>0))return MiBanca.alert('Escribe un importe mayor que cero.');if(commit(x=>x.moves.push({amount:c*v('k'),date:today()})))settings()}
   else{const type=v('type'),old=D.bets.find(b=>b.id===f.dataset.edit);
     const b={id:old?old.id:(crypto.randomUUID?crypto.randomUUID():'b'+Date.now().toString(36)),created:old?old.created:Date.now(),type,sport:v('sport'),event:type==='parlay'?'':v('event'),player:type==='prop'?v('player'):'',book:v('book'),date:v('date'),status:v('status'),stake:cents(v('stake')),legs:readLegs()};
+    const bo=Number((f.elements.boost?.value||'').trim().replace(',','.')),py=f.elements.pay?cents(f.elements.pay.value):0;
+    if((f.elements.boost?.value||'').trim()&&!(bo>0&&bo<=1000))return MiBanca.alert('Revisa el profit boost (0 a 1000 %).');
+    if(!Number.isFinite(py)||py<0||(py>0&&py<=b.stake))return MiBanca.alert('El pago real debe incluir tu apuesta: tiene que ser mayor que el importe.');
+    if(bo>0)b.boost=bo;if(py>0)b.pay=py;
     if(type==='parlay'){if(b.legs.length<2)return MiBanca.alert('Un parlay necesita al menos 2 selecciones.');if(b.legs.some(l=>!l.pick||!(Math.abs(l.odds)>=100)))return MiBanca.alert('Completa la selección y la cuota de cada selección del parlay.')}
     if(type==='parlay'){const u=[...new Set(b.legs.map(l=>l.sport))];b.sport=u.length>1?'Varios':u[0]}
     if(!valid({...blank(),bets:[b]})||b.legs.some(l=>!l.pick))return MiBanca.alert('Revisa selección, cuota (100 o más) e importe.');
@@ -172,5 +149,5 @@ $('#file').addEventListener('change',async e=>{
 });
 try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);if(!valid(d))throw 0;D=d}}catch(e){locked=true}
 addEventListener('storage',e=>{if(e.key===KEY)location.reload()});
-MiBanca.ui.render();
+
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(console.warn);
