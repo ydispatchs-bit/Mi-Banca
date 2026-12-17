@@ -2,6 +2,9 @@
 /* Interfaz 3.0 (fase 1): Inicio, Apuestas y detalle. No toca cálculos ni datos. */
 (()=>{
 let sportF='';
+const applyTheme=()=>{const t=appTheme();document.documentElement.dataset.theme=t;$('meta[name=theme-color]').content=t==='dark'?'#000000':'#f2f2f7'};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
+document.addEventListener('change',e=>{if(!e.target.matches('[data-appearance]'))return;try{localStorage.setItem('miBancaTheme',e.target.value)}catch(x){}applyTheme()});
 const LOC=(()=>{try{return localStorage.getItem('miBancaLang')==='en'?'en-US':'es-US'}catch(e){return'es-US'}})();
 const ago=n=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4-n*864e5).toISOString().slice(0,10);
 const dayName=s=>s===today()?'Hoy':s===ago(1)?'Ayer':new Date(s+'T12:00:00').toLocaleDateString(LOC,{weekday:'short',month:'short',day:'numeric'});
@@ -15,8 +18,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-sport],[da
 MiBanca.ui.render=function(){
   if(tab!=='bets')sportF='';
   const root=document.documentElement,n=sum(D.bets,net),s=stats(D.bets),k=streaks();
-  root.dataset.theme=D.theme;root.style.setProperty('--tint',n>0?'#1f9d55':n<0?'#c8102e':'#3a4160');
-  $('meta[name=theme-color]').content=D.theme==='dark'?'#000000':'#f2f2f7';
+  applyTheme();root.style.setProperty('--tint',n>0?'#1f9d55':n<0?'#c8102e':'#3a4160');
   $('#title').textContent={home:'Mi Banca',bets:'Apuestas',stats:'Estadísticas'}[tab];
   const m=cell('ROI',pct(s.roi))+cell('Aciertos',pct(s.hit))+cell('Apuestas',s.total)+cell('Ganadas',s.w)+cell('Perdidas',s.l)+cell('Pendientes',s.p);
   const list=recent().filter(b=>(filter==='all'||b.status===filter)&&(!sportF||b.sport===sportF));

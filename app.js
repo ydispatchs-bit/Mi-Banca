@@ -1,6 +1,7 @@
 'use strict';
 /* Espacio de nombres: la interfaz se engancha en MiBanca.ui y los avisos en MiBanca.alert/confirm; nada se sobrescribe en window. */
 const MiBanca=globalThis.MiBanca={alert:m=>window.alert(m),confirm:m=>window.confirm(m),ui:{render,sheet,detail,form,calc}};
+const themeMode=()=>{try{return localStorage.getItem('miBancaTheme')||'auto'}catch(e){return'auto'}},appTheme=()=>{const m=themeMode();return m==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m};
 const KEY='miBanca',$=s=>document.querySelector(s),STATUS={pending:'Pendiente',won:'Ganada',lost:'Perdida',void:'Nula'},TYPES={single:'Sencilla',parlay:'Parlay',prop:'Player Prop'};
 const blank=()=>({version:1,initial:0,moves:[],bets:[],theme:'dark'});
 const F='fill="currentColor" stroke="none"',BALL='<circle cx="12" cy="12" r="9"/>';
@@ -121,7 +122,7 @@ function settings(){
   MiBanca.ui.sheet('Ajustes',`<form id="initial" class="group"><label class="line"><span>Banca inicial</span><input name="v" inputmode="decimal" required value="${D.initial/100}"></label><button class="line go">Guardar banca inicial</button></form>
   <form id="move" class="group"><label class="line"><span>Movimiento</span><select name="k"><option value="1">Depósito</option><option value="-1">Retiro</option></select></label><label class="line"><span>Importe</span><input name="v" inputmode="decimal" placeholder="0.00" required></label><button class="line go">Registrar movimiento</button></form>
   ${D.moves.length?`<div class="group">${D.moves.map((m,i)=>`<div class="line"><span>${m.amount>0?'Depósito':'Retiro'} ${signed(m.amount)}<br><small>${m.date}</small></span><button class="link loss" data-move="${i}">Eliminar</button></div>`).reverse().join('')}</div>`:''}
-  <div class="group"><label class="line"><span>Idioma</span><select data-lang><option value="es">Español</option><option value="en" ${en?'selected':''}>English</option></select></label><div class="line"><span>Modo oscuro</span><button class="switch" role="switch" aria-label="Modo oscuro" aria-checked="${D.theme==='dark'}" data-act="theme"></button></div></div>
+  <div class="group"><label class="line"><span>Idioma</span><select data-lang><option value="es">Español</option><option value="en" ${en?'selected':''}>English</option></select></label><label class="line"><span>Apariencia</span><select data-appearance>${[['auto','Automático'],['light','Claro'],['dark','Oscuro']].map(([v,n])=>`<option value="${v}" ${themeMode()===v?'selected':''}>${n}</option>`).join('')}</select></label></div>
   <h2>Datos</h2><div class="group">${row('json','Exportar copia (JSON)')}${row('csv','Exportar historial (CSV)')}${row('import','Importar copia')}${row('reset','Restablecer datos','loss')}</div><p class="dim note">Tus datos viven solo en este dispositivo y navegador. Exporta copias con frecuencia.</p>`)}
 async function download(name,text,type){const f=new File([text],name,{type});
   if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')MiBanca.alert('No se pudo compartir el archivo.')}return}

@@ -82,7 +82,7 @@ div.gh{pointer-events:none}.gh i.mini{margin:0}.gh .chev{margin-left:auto;color:
 .r3 .l strong,.r3 .l small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .r3 .m{text-align:center}.r3 .e{text-align:right}.r3 b,.r3 small{display:block;white-space:nowrap}.r3 .m b{font-weight:600}
 .pill{display:inline-flex;gap:8px;align-items:center;min-height:38px;padding:4px 14px;margin-bottom:12px;border-radius:19px;background:var(--fill)}
-dialog{--card:#1c1c1e;--fill:#2c2c2e}:root[data-theme=light] dialog{--card:#fff;--fill:#e5e5ea}
+dialog{--card:#1c1c1e;--fill:#2c2c2e}:root[data-theme=light] dialog:not(.tinted){--card:#fff;--fill:#e5e5ea}
 dialog.tinted{--card:rgb(0 0 0/.28);--fill:rgb(255 255 255/.16);--text:#fff;--dim:#ffffffb8;color:#fff;min-height:80dvh;background:linear-gradient(160deg,color-mix(in srgb,var(--ga) 80%,#000),color-mix(in srgb,var(--gb) 80%,#000))}
 dialog.tinted::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:#fff6;margin:8px auto 0}
 dialog.tinted .top::before{display:none}
@@ -130,3 +130,14 @@ h1,h2,.big,.hd .mid b{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Displ
 .panel,.hero,.hero+.grid,.group,.card{box-shadow:inset 0 .5px 0 rgb(255 255 255/.08),0 8px 24px rgb(0 0 0/.18)}
 dialog:not(.tinted){background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%)}
 dialog{box-shadow:0 -10px 50px rgb(0 0 0/.45)}
+/* Modo claro: correcciones */
+:root[data-theme=light]{background:linear-gradient(color-mix(in srgb,var(--tint) 30%,#fff),#f2f2f7 62%)}
+:root[data-theme=light] html{background:none}
+:root[data-theme=light] header::before{background:linear-gradient(rgb(255 255 255/.55) 55%,transparent)}
+:root[data-theme=light] :is(.panel,.hero,.hero+.grid,nav){border-color:rgb(0 0 0/.08)}
+:root[data-theme=light] :is(.panel,.hero,.hero+.grid,.group){box-shadow:0 1px 2px rgb(0 0 0/.05),0 6px 18px rgb(0 0 0/.06)}
+.card:not(.hero){box-shadow:none}
+:root[data-theme=light] dialog:not(.tinted){background:var(--bg)}
+:root[data-theme=light] dialog.tinted{--card:rgb(0 0 0/.28);--fill:rgb(255 255 255/.16);--text:#fff;--dim:#ffffffb8;--sep:rgb(255 255 255/.2)}
+dialog.tinted{--sep:rgb(255 255 255/.2)}
+:root[data-theme=light] .primary,:root[data-theme=light] #add{background:#111;color:#fff}
