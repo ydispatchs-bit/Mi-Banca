@@ -2,6 +2,7 @@
 /* Espacio de nombres: la interfaz se engancha en MiBanca.ui y los avisos en MiBanca.alert/confirm; nada se sobrescribe en window. */
 const MiBanca=globalThis.MiBanca={alert:m=>window.alert(m),confirm:m=>window.confirm(m),ui:{render,sheet,detail,form,calc}};
 const themeMode=()=>{try{return localStorage.getItem('miBancaTheme')||'auto'}catch(e){return'auto'}},appTheme=()=>{const m=themeMode();return m==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m};
+const markBackup=()=>{try{localStorage.setItem('miBancaBackup',today())}catch(e){}},lastBackup=()=>{try{return localStorage.getItem('miBancaBackup')}catch(e){return null}},daysBackup=()=>{const b=lastBackup();return b?Math.floor((Date.parse(today())-Date.parse(b))/864e5):Infinity};
 const KEY='miBanca',$=s=>document.querySelector(s),STATUS={pending:'Pendiente',won:'Ganada',lost:'Perdida',void:'Nula'},TYPES={single:'Sencilla',parlay:'Parlay',prop:'Player Prop'};
 const blank=()=>({version:1,initial:0,moves:[],bets:[],theme:'dark'});
 const F='fill="currentColor" stroke="none"',BALL='<circle cx="12" cy="12" r="9"/>';
@@ -119,14 +120,14 @@ function detail(id,prev){const b=D.bets.find(x=>x.id===id),from=prev||b.status;
 function settings(){
   const row=(act,label,cls='')=>`<button class="line ${cls}" data-act="${act}"><span>${label}</span><span class="dim">›</span></button>`;
   let en=false;try{en=localStorage.getItem('miBancaLang')==='en'}catch(e){}
-  MiBanca.ui.sheet('Ajustes',`<form id="initial" class="group"><label class="line"><span>Banca inicial</span><input name="v" inputmode="decimal" required value="${D.initial/100}"></label><button class="line go">Guardar banca inicial</button></form>
+  MiBanca.ui.sheet('Ajustes',`<form id="initial" class="group"><label class="line"><span>Banca inicial</span><input name="v" inputmode="decimal" required value="${D.initial/100}"></label><button class="line go">Guardar banca inicial</button></form><p class="dim note">Es el punto de partida de toda tu historia. Para cambiar la banca de la semana, usa Semanas › Hacer corte.</p>
   <form id="move" class="group"><label class="line"><span>Movimiento</span><select name="k"><option value="1">Depósito</option><option value="-1">Retiro</option></select></label><label class="line"><span>Importe</span><input name="v" inputmode="decimal" placeholder="0.00" required></label><button class="line go">Registrar movimiento</button></form>
   ${D.moves.length?`<div class="group">${D.moves.map((m,i)=>`<div class="line"><span>${m.amount>0?'Depósito':'Retiro'} ${signed(m.amount)}<br><small>${m.date}</small></span><button class="link loss" data-move="${i}">Eliminar</button></div>`).reverse().join('')}</div>`:''}
   <div class="group"><label class="line"><span>Idioma</span><select data-lang><option value="es">Español</option><option value="en" ${en?'selected':''}>English</option></select></label><label class="line"><span>Apariencia</span><select data-appearance>${[['auto','Automático'],['light','Claro'],['dark','Oscuro']].map(([v,n])=>`<option value="${v}" ${themeMode()===v?'selected':''}>${n}</option>`).join('')}</select></label></div>
-  <h2>Datos</h2><div class="group">${row('json','Exportar copia (JSON)')}${row('csv','Exportar historial (CSV)')}${row('import','Importar copia')}${row('reset','Restablecer datos','loss')}</div><p class="dim note">Tus datos viven solo en este dispositivo y navegador. Exporta copias con frecuencia.</p>`)}
+  <h2>Datos</h2><div class="group">${row('json','Exportar copia (JSON)')}${row('csv','Exportar historial (CSV)')}${row('import','Importar copia')}${row('reset','Restablecer datos','loss')}</div><p class="dim note">Última copia: ${lastBackup()||'Nunca'}</p>${(navigator.standalone||matchMedia('(display-mode: standalone)').matches)?'':'<p class="dim note">Estás usando Safari: los datos de aquí son distintos a los de la app instalada en tu pantalla de inicio.</p>'}<p class="dim note">Tus datos viven solo en este dispositivo y navegador. Exporta copias con frecuencia.</p>`)}
 async function download(name,text,type){const f=new File([text],name,{type});
-  if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')MiBanca.alert('No se pudo compartir el archivo.')}return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
+  if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});if(name.endsWith('.json'))markBackup()}catch(e){if(e.name!=='AbortError')MiBanca.alert('No se pudo compartir el archivo.')}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();if(name.endsWith('.json'))markBackup();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
 function csv(){const q=v=>`"${String(v).replace(/^([=+\-@\t\r])(?!\d+(\.\d+)?$)/,"'$1").replace(/"/g,'""')}"`;
   return'\ufeff'+[['Fecha','Tipo','Deporte','Evento','Jugador','Selección','Cuota','Importe','Estado','Neto','Casa'],...chrono().map(b=>[b.date,TYPES[b.type],b.sport,b.type==='parlay'?b.legs.map(l=>l.event).join(' / '):b.event,b.player,b.legs.map(sel).join(' / '),american(odds(b)),(b.stake/100).toFixed(2),STATUS[b.status],(net(b)/100).toFixed(2),b.book])].map(r=>r.map(q).join(',')).join('\r\n')}
 
