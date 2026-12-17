@@ -39,7 +39,7 @@ const str=s=>typeof s==='string',int=Number.isSafeInteger,isDate=s=>str(s)&&/^\d
 function valid(d){
   const ids=new Set();
   return d&&d.version===1&&int(d.initial)&&d.initial>=0&&['dark','light'].includes(d.theme)&&Array.isArray(d.moves)&&Array.isArray(d.bets)
-  &&d.moves.every(m=>m&&int(m.amount)&&isDate(m.date))
+  &&d.moves.every(m=>m&&int(m.amount)&&isDate(m.date))&&(d.cuts===undefined||Array.isArray(d.cuts)&&d.cuts.every(c=>c&&int(c.amount)&&int(c.base)&&int(c.net)&&isDate(c.date)&&Array.isArray(c.ids)&&c.ids.every(str)))
   &&d.bets.every(b=>b&&str(b.id)&&/^[\w-]+$/.test(b.id)&&!ids.has(b.id)&&ids.add(b.id)&&b.type in TYPES&&b.status in STATUS&&int(b.stake)&&b.stake>0&&isDate(b.date)&&int(b.created)
     &&['sport','event','player','book'].every(k=>str(b[k]))&&Array.isArray(b.legs)&&b.legs.length>=(b.type==='parlay'?2:1)&&b.legs.every(l=>l&&str(l.pick)&&str(l.event)&&(l.player===undefined||str(l.player))&&(l.sport===undefined||str(l.sport))&&int(l.odds)&&Math.abs(l.odds)>=100));
 }

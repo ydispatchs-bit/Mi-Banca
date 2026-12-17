@@ -2,7 +2,7 @@
 /* Solo presentación: no lee ni modifica datos. */
 (()=>{
 const ease='cubic-bezier(.32,.72,0,1)',still=matchMedia('(prefers-reduced-motion: reduce)');
-const tabs=['home','bets','stats'],view=document.querySelector('#view'),nav=document.querySelector('nav'),d=document.querySelector('#sheet');
+const tabs=['home','bets','stats','cuts'],view=document.querySelector('#view'),nav=document.querySelector('nav'),d=document.querySelector('#sheet');
 const play=(el,from,ms=450,delay=0)=>{if(!still.matches)el.animate([from,{opacity:1,transform:'none'}],{duration:ms,delay,easing:ease,fill:'backwards'})};
 const pill=()=>nav.style.setProperty('--i',tabs.indexOf(tab));
 let lastTab=tab,lastFilter=filter;
