@@ -6,16 +6,15 @@ const tabs=['home','bets','stats','cuts'],view=document.querySelector('#view'),n
 const play=(el,from,ms=450,delay=0)=>{if(!still.matches)el.animate([from,{opacity:1,transform:'none'}],{duration:ms,delay,easing:ease,fill:'backwards'})};
 const pill=()=>nav.style.setProperty('--i',tabs.indexOf(tab));
 let lastTab=tab,lastFilter=filter;
-const base=MiBanca.ui.render;
-MiBanca.ui.render=function(){
-  base();pill();
+MiBanca.afterRender.push(()=>{
+  pill();
   if(tab!==lastTab)play(view,{opacity:0,transform:`translateX(${tabs.indexOf(tab)>tabs.indexOf(lastTab)?28:-28}px)`});
   else if(filter!==lastFilter){
     view.querySelectorAll('.r3,.panel,p.card').forEach((el,i)=>play(el,{opacity:0,transform:'translateY(10px) scale(.98)'},420,Math.min(i,6)*35));
     const on=view.querySelector('.chips .on');if(on)play(on,{transform:'scale(.9)'},350);
   }
   lastTab=tab;lastFilter=filter;
-};
+});
 pill();play(view,{opacity:0,transform:'translateY(12px)'},550);
 
 /* Cierre suave de las hojas y gesto de arrastrar hacia abajo */
