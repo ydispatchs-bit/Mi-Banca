@@ -2,8 +2,9 @@
 const vm=require('vm'),fs=require('fs'),A=require('assert');
 const store={},ctx={localStorage:{getItem:k=>k in store?store[k]:null,setItem:(k,v)=>{store[k]=String(v)}},crypto:require('crypto'),matchMedia:()=>({matches:true}),alert(){},confirm:()=>true,console};
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(__dirname+'/core.js','utf8')+';globalThis.T={odds,payout,net,american,stats,bank,valid,commit,replace,csv,cutPlan,loadData,blank,sum,wn,setD:x=>{D=x},get D(){return D},get locked(){return locked}}',ctx);
-const T=ctx.T;let n=0;const ok=(c,m)=>{A(c,m);n++},eq=(a,b,m)=>{A.strictEqual(a,b,m);n++};
+vm.runInContext(fs.readFileSync(__dirname+'/core.js','utf8')+';globalThis.T={suggestStatus,players,odds,payout,net,american,stats,bank,valid,commit,replace,csv,cutPlan,loadData,blank,sum,wn,setD:x=>{D=x},get D(){return D},get locked(){return locked}}',ctx);
+vm.runInContext(fs.readFileSync(__dirname+'/catalog.js','utf8')+';globalThis.C={TEAMS,teamsOf,findTeam,marketsOf,MARKETS,LEAGUES,teamById}',ctx);
+const T=ctx.T,C=ctx.C;let n=0;const ok=(c,m)=>{A(c,m);n++},eq=(a,b,m)=>{A.strictEqual(a,b,m);n++};
 const bet=(o={})=>({id:'b'+Math.random().toString(36).slice(2),created:1,type:'single',sport:'Fútbol',event:'A vs B',player:'',book:'',date:'2026-12-01',status:'won',stake:1000,legs:[{pick:'x',event:'',odds:100}],...o});
 /* cuotas y pagos */
 eq(T.american(2.2),'+120');eq(T.american(1+100/110),'-110');
@@ -29,4 +30,26 @@ eq(T.wn(),1000,'ganancia de la semana');const{amt,cut}=T.cutPlan(5000);eq(amt,10
 T.commit(d=>{d.cuts=[cut];d.moves.push({amount:-amt,date:cut.date,cut:cut.id})});eq(T.bank(),5000,'tras el corte, banca = base');eq(T.wn(),0,'semana reiniciada');ok(T.valid(T.D));
 /* CSV */
 T.setD({...T.blank(),bets:[bet({event:'=HYPERLINK("x")'})]});ok(T.csv().includes('"\'=HYPERLINK'),'CSV protegido contra fórmulas');
+
+/* catálogo de equipos y mercados */
+const cnt=(sport,league)=>C.TEAMS.filter(t=>t.sport===sport&&t.league===league).length;
+eq(cnt('Baloncesto','NBA'),30,'NBA 30 equipos');eq(cnt('Fútbol americano','NFL'),32,'NFL 32');eq(cnt('Hockey','NHL'),32,'NHL 32');eq(cnt('Béisbol','MLB'),30,'MLB 30');
+eq(new Set(C.TEAMS.map(t=>t.id)).size,C.TEAMS.length,'IDs de equipo únicos');
+for(const l of ['NBA','NFL','NHL','MLB','LaLiga','Premier League','Bundesliga','Serie A','Ligue 1']){const a=C.TEAMS.filter(t=>t.league===l).map(t=>t.abbr);eq(new Set(a).size,a.length,'abreviaturas únicas en '+l)}
+eq(C.findTeam('PSG','Fútbol').name,'Paris Saint-Germain');eq(C.findTeam('Man City','Fútbol').name,'Manchester City');eq(C.findTeam('LA Lakers','Baloncesto').short,'Lakers');
+eq(C.findTeam('GS Warriors','Baloncesto').abbr,'GSW');eq(C.findTeam('KC Chiefs','Fútbol americano').abbr,'KC');eq(C.findTeam('Kings','Hockey').abbr,'LAK');eq(C.findTeam('Kings','Baloncesto').abbr,'SAC','mismo alias, otro deporte');
+eq(C.findTeam('Panthers','Hockey').abbr,'FLA');eq(C.findTeam('Panthers','Fútbol americano').abbr,'CAR');eq(C.findTeam('Giants','Béisbol').abbr,'SF');
+eq(C.findTeam('Los Angeles','Baloncesto'),null,'ambiguo: no asigna');eq(C.findTeam('Zzz Equipo','Baloncesto'),null,'inexistente: manual');eq(C.findTeam('Madrid','Fútbol').abbr,'RMA');
+ok(C.marketsOf('Baloncesto').length===12&&C.marketsOf('Fútbol americano').length===12&&C.marketsOf('Fútbol').length===9&&C.marketsOf('Hockey').length===6&&C.marketsOf('Béisbol').length===8,'mercados iniciales');
+ok(C.marketsOf('Baloncesto').find(m=>m.name==='Triple-Double').special&&!C.marketsOf('Baloncesto').find(m=>m.name==='Points').special,'mercados especiales sin línea');
+eq(C.marketsOf('Hockey',['Faceoffs Won']).length,7,'mercado personalizado');
+/* player props: sugerencia de estado y compatibilidad */
+const prop=(side,line,stat)=>bet({type:'prop',player:'S Curry',legs:[{pick:side+' '+line+' Points',event:'',odds:-110,market:'Points',line,side}],stat});
+eq(T.suggestStatus(prop('Over',27.5,31)),'won');eq(T.suggestStatus(prop('Over',27.5,20)),'lost');eq(T.suggestStatus(prop('Under',27.5,20)),'won');eq(T.suggestStatus(prop('Under',27.5,31)),'lost');
+eq(T.suggestStatus(prop('Over',27,27)),'void','empate con la línea = anulada');eq(T.suggestStatus(prop('Over',27.5,undefined)),null,'sin estadística no sugiere');eq(T.suggestStatus(bet()),null,'apuesta normal no sugiere');
+eq(T.suggestStatus(bet({type:'prop',legs:[{pick:'Triple-Double',event:'',odds:300,market:'Triple-Double'}],stat:3})),null,'mercado sin línea es manual');
+ok(T.valid({...T.blank(),bets:[prop('Over',27.5,31)]}),'prop con estadística válida');ok(!T.valid({...T.blank(),bets:[bet({stat:'x'})]}),'estadística inválida');
+ok(T.valid({...T.blank(),catalog:{players:[{id:'p1',name:'S Curry',sport:'Baloncesto',teamId:null,photo:false}],markets:[{name:'Faceoffs Won',sport:'Hockey'}]}}),'catálogo válido');
+ok(!T.valid({...T.blank(),catalog:{players:[{id:1}]}}),'catálogo inválido');ok(T.valid(T.blank()),'copia antigua sin catálogo');
+eq(T.payout(prop('Over',27.5,31)),Math.round(1000*(1+100/110)),'las finanzas no cambian con props');
 console.log(`OK: ${n} comprobaciones`);

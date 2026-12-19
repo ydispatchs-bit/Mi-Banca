@@ -163,3 +163,12 @@ nav{grid-template-columns:repeat(4,1fr);--n:4}nav::before{width:calc((100% - 8px
 .group .line input,.group .line select{outline:none;caret-color:var(--text)}
 .group .line:focus-within{background:color-mix(in srgb,var(--text) 5%,transparent)}
 .group .line input:focus{color:var(--text)}
+/* Jugadores y equipos */
+.av,.tb{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;background:linear-gradient(145deg,var(--c),color-mix(in srgb,var(--c) 60%,#000));color:#fff;font-style:normal;font-size:15px;font-weight:700;background-size:cover;background-position:center}
+.tb{font-size:11px;letter-spacing:-.3px}
+.pl{display:flex;align-items:center;gap:12px;text-align:left}.pl b,.pl small{display:block}
+#pprev{justify-content:center;margin:6px 0 4px}#pprev .av{width:84px;height:84px;font-size:28px}
+.group .line input[type=file]{width:60%;font-size:13px}
+#prop .pair{margin-top:0}
+/* Avisos dentro de una hoja abierta (la hoja bloquea lo que queda fuera de ella) */
+dialog #toast{position:sticky;left:auto;right:auto;bottom:calc(10px + env(safe-area-inset-bottom));max-width:none;margin:12px 0 0}

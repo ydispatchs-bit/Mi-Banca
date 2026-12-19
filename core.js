@@ -41,8 +41,8 @@ const str=s=>typeof s==='string',int=Number.isSafeInteger,isDate=s=>str(s)&&/^\d
 function valid(d){
   const ids=new Set();
   return d&&d.version===1&&int(d.initial)&&d.initial>=0&&['dark','light'].includes(d.theme)&&Array.isArray(d.moves)&&Array.isArray(d.bets)
-  &&d.moves.every(m=>m&&int(m.amount)&&isDate(m.date))&&(d.cuts===undefined||Array.isArray(d.cuts)&&d.cuts.every(c=>c&&int(c.amount)&&int(c.base)&&int(c.net)&&isDate(c.date)&&Array.isArray(c.ids)&&c.ids.every(str)))
-  &&d.bets.every(b=>b&&str(b.id)&&/^[\w-]+$/.test(b.id)&&!ids.has(b.id)&&ids.add(b.id)&&b.type in TYPES&&b.status in STATUS&&int(b.stake)&&b.stake>0&&isDate(b.date)&&int(b.created)&&(b.boost===undefined||(typeof b.boost==='number'&&b.boost>0&&b.boost<=1000))&&(b.pay===undefined||(int(b.pay)&&b.pay>0))
+  &&d.moves.every(m=>m&&int(m.amount)&&isDate(m.date))&&(d.cuts===undefined||Array.isArray(d.cuts)&&d.cuts.every(c=>c&&int(c.amount)&&int(c.base)&&int(c.net)&&isDate(c.date)&&Array.isArray(c.ids)&&c.ids.every(str)))&&(d.catalog===undefined||(d.catalog&&Array.isArray(d.catalog.players)&&d.catalog.players.every(p=>p&&str(p.id)&&str(p.name))&&(d.catalog.markets===undefined||Array.isArray(d.catalog.markets)&&d.catalog.markets.every(m=>m&&str(m.name)&&str(m.sport)))))
+  &&d.bets.every(b=>b&&str(b.id)&&/^[\w-]+$/.test(b.id)&&!ids.has(b.id)&&ids.add(b.id)&&b.type in TYPES&&b.status in STATUS&&int(b.stake)&&b.stake>0&&isDate(b.date)&&int(b.created)&&(b.boost===undefined||(typeof b.boost==='number'&&b.boost>0&&b.boost<=1000))&&(b.pay===undefined||(int(b.pay)&&b.pay>0))&&(b.stat===undefined||(typeof b.stat==='number'&&Number.isFinite(b.stat)))&&(b.notes===undefined||str(b.notes))
     &&['sport','event','player','book'].every(k=>str(b[k]))&&Array.isArray(b.legs)&&b.legs.length>=(b.type==='parlay'?2:1)&&b.legs.every(l=>l&&str(l.pick)&&str(l.event)&&(l.player===undefined||str(l.player))&&(l.sport===undefined||str(l.sport))&&int(l.odds)&&Math.abs(l.odds)>=100));
 }
 function commit(change){
@@ -54,6 +54,12 @@ function commit(change){
 function replace(data){const was=locked;locked=false;if(!commit(d=>Object.assign(d,data)))locked=was}
 
 function loadData(){locked=false;try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);if(!valid(d))throw 0;D=d}}catch(e){locked=true}}
+/* ---- Player Props ---- */
+const players=()=>D.catalog?.players||[];
+const initials=n=>String(n).trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+/* Sugiere el estado según la estadística final; nunca liquida solo. Empate con la línea = anulada (push). */
+const suggestStatus=b=>{const l=b.legs[0];if(b.type!=='prop'||!l||typeof l.line!=='number'||typeof b.stat!=='number'||!l.side)return null;
+  if(b.stat===l.line)return'void';return(l.side==='Over')===(b.stat>l.line)?'won':'lost'};
 /* ---- Cortes semanales ---- */
 const cuts=()=>D.cuts||[],used=()=>new Set(cuts().flatMap(c=>c.ids)),openB=()=>D.bets.filter(b=>b.status!=='pending'&&!used().has(b.id)),wn=()=>sum(openB(),net),baseNow=()=>cuts().length?cuts().at(-1).base:D.initial;
 const since=()=>cuts().length?cuts().at(-1).date:D.bets.map(b=>b.date).sort()[0],days=()=>{const s=since();return s?Math.floor((Date.parse(today())-Date.parse(s))/864e5):0},due=()=>D.bets.length>0&&days()>=7;
